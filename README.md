@@ -32,8 +32,8 @@ A faster, friendlier version of [Timeline](https://github.com/notnotnotswipez/Ti
 ## Install
 
 1. You need [MelonLoader](https://melonwiki.xyz) and [BoneLib](https://github.com/yowchap/BoneLib).
-2. Download `Timeline.dll` from the releases page.
-3. Put it in the `Mods` folder of the game. Remove the original `Timeline.dll` first, they cannot run together.
+2. Download `TimelineOverhaul.dll` from the releases page.
+3. Put it in the `Mods` folder of the game. If there is a `Timeline.dll` in there (the original mod, or an older copy of this one), remove it first. They cannot run together.
 
 It is made for and tested on Quest 3. The PC version has not been tested.
 
