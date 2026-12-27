@@ -1,3 +1,5 @@
+![Timeline Overhaul](logo/banner.png)
+
 # Timeline Overhaul
 
 A faster, friendlier version of [Timeline](https://github.com/notnotnotswipez/Timeline) by **notnotnotswipez**, the BONELAB mod that records you and plays you back as actors in a scene. Made with Quest 3 in mind.
