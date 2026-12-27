@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Timeline Overhaul</title>
+<meta name="description" content="A faster, friendlier version of the BONELAB mod Timeline for Quest 3. No recording freeze, a record button you choose, and a new menu.">
+<meta name="theme-color" content="#040805">
+<meta property="og:title" content="Timeline Overhaul">
+<meta property="og:description" content="Record yourself, play every part. A faster version of the BONELAB mod Timeline for Quest 3.">
+<meta property="og:image" content="https://d3adlight.github.io/Timeline-Overhaul/banner.png">
+<link rel="icon" href="icon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#040805;--pale:#e6ffed;--soft:#b9d8c4;--green:#2be36b;--lime:#b2ffa0;--r:34px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:96px;background:var(--ink)}
+body{margin:0;color:var(--pale);font:400 17px/1.55 Barlow,"DIN Alternate",Bahnschrift,system-ui,sans-serif;overflow-x:clip}
+#gl{position:fixed;inset:0;width:100%;height:100%;height:100lvh;display:block;z-index:-1;background:var(--ink) url(poster.jpg) center/cover}
+a{color:inherit}h1,h2,h3,p{margin:0}
+h1,h2{font-weight:600;line-height:1.02;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(50px,9.2vw,124px)}h2{font-size:clamp(34px,5vw,60px)}h3{font-size:21px;font-weight:600;line-height:1.25}
+.wrap{width:min(1200px,100% - 40px);margin-inline:auto}
+.glass{border-radius:var(--r);position:relative}
+/* Without the graphics layer the panels fall back to plain frosted glass */
+.plain .glass{background:rgba(6,22,13,.55);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(230,255,237,.35),inset 0 0 0 1px rgba(230,255,237,.12)}
+nav.glass{position:sticky;top:max(14px,env(safe-area-inset-top));z-index:5;margin-top:14px;display:flex;align-items:center;gap:6px;padding:8px 10px 8px 18px;--r:30px}
+nav.glass::before{content:"";position:absolute;inset:7px;border-radius:24px;z-index:-1;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+nav b{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;margin-right:auto;white-space:nowrap}
+nav svg{width:34px;height:25px}
+nav a{text-decoration:none;padding:10px 14px;border-radius:22px;font-weight:500;min-height:44px;display:flex;align-items:center}
+nav a:hover{background:rgba(230,255,237,.12)}
+header{min-height:calc(100svh - 90px);display:flex;flex-direction:column;justify-content:flex-end;padding-block:80px clamp(36px,7vh,84px);gap:24px}
+header p{font-size:clamp(19px,2vw,24px);line-height:1.4;max-width:34em;text-shadow:0 1px 14px rgba(4,8,5,.75)}
+h1{text-shadow:0 2px 36px rgba(4,8,5,.7),0 0 5px rgba(4,8,5,.35)}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.btn{--r:32px;display:inline-flex;align-items:center;gap:12px;min-height:64px;padding:0 30px;font:600 19px/1 Barlow,Bahnschrift,sans-serif;color:var(--pale);text-decoration:none;border:0;background:none;cursor:pointer;transition:transform .25s cubic-bezier(.2,1.6,.4,1)}
+.btn:hover{transform:scale(1.045)}.btn:active{transform:scale(.96)}
+.btn.main{color:#032010}
+.note{font-size:15px}
+:focus-visible{outline:3px solid var(--lime);outline-offset:4px}
+section{padding-block:clamp(56px,9vw,120px)}
+.lead,.note,.list p,ol p,.warn,footer,.rec p,.big span{color:#d3eedc}h2,.lead,.say,.note,legend{text-shadow:0 1px 18px rgba(4,8,5,.8),0 0 3px rgba(4,8,5,.45)}
+.lead{max-width:38em;margin-top:18px;font-size:19px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:44px}
+.card{padding:clamp(24px,3.2vw,42px)}
+.rec{text-align:center;display:grid;justify-items:center;gap:20px}
+.rec button{width:min(210px,56vw);aspect-ratio:1;border-radius:50%;--r:120px;border:0;background:none;color:var(--pale);font:600 21px/1.2 Barlow,Bahnschrift,sans-serif;cursor:pointer;display:grid;place-content:center;justify-items:center;gap:12px;transition:transform .2s}
+.rec button:active{transform:scale(.94)}
+.rec i{width:46px;height:46px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 34px rgba(255,90,90,.6)}
+.rec .new i{background:var(--green);box-shadow:0 0 34px rgba(43,227,107,.7)}
+.time{font-size:clamp(42px,6vw,72px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.rec p{min-height:3.1em}
+.menu{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(26px,5vw,72px);align-items:center}
+.shot{padding:14px}.shot img{display:block;width:100%;height:auto;border-radius:22px}
+fieldset{border:0;padding:0;margin:28px 0 0}legend{font-weight:600;margin-bottom:12px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{cursor:pointer}.chips input{position:absolute;opacity:0;width:1px;height:1px}
+.chips span{display:flex;align-items:center;min-height:44px;padding:0 15px;border-radius:22px;background:rgba(230,255,237,.1);box-shadow:inset 0 1px 0 rgba(230,255,237,.22);font-weight:500;transition:background .2s}
+.chips span:hover{background:rgba(230,255,237,.2)}
+.chips input:checked+span{background:var(--green);color:#032010}
+.chips input:focus-visible+span{outline:3px solid var(--lime);outline-offset:3px}
+.say{margin-top:26px;font-size:clamp(23px,2.6vw,31px);font-weight:600;line-height:1.2}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 40px;margin:36px 0 0}
+.big strong{display:block;font-size:clamp(76px,13vw,170px);line-height:.9;font-weight:600;letter-spacing:-.03em}
+.big span{font-size:19px}
+.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 40px;margin-top:40px}
+.list p{margin-top:6px}
+ol{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px}
+ol p{margin-top:8px}
+.warn{margin-top:32px}
+footer{padding-block:40px 60px}footer .card{display:grid;gap:12px}
+@media(max-width:820px){.two,.menu,.list,ol{grid-template-columns:minmax(0,1fr)}nav a.x{display:none}.two{gap:20px}.rec p{min-height:0}:root{--r:28px}}
+@media(max-width:420px){.btn{width:100%;justify-content:center}nav b span{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.rec button{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<nav class="glass wrap" data-f=".55"><b>
+<svg viewBox="140 235 735 555" aria-hidden="true"><defs><linearGradient id="m"><stop stop-color="#147a3c"/><stop offset=".62" stop-color="#2be36b"/><stop offset="1" stop-color="#b2ffa0"/></linearGradient></defs><g fill="url(#m)" stroke="url(#m)" stroke-width="22" stroke-linejoin="round"><path d="M329 251h116l213 134H329zM151 443h604l107 69-107 69H151zM247 639h411L445 773H247z"/></g></svg>
+<span>Timeline Overhaul</span></b>
+<a class="x" href="#freeze">The freeze</a><a class="x" href="#menu">The menu</a><a href="#install">Install</a>
+</nav>
+
+<main>
+<header class="wrap">
+<h1>Record yourself. Play every part.</h1>
+<p>Timeline Overhaul is a faster, friendlier version of the BONELAB mod Timeline, made for Quest 3.</p>
+<div class="row">
+<a class="btn main glass" data-f=".2" data-g="1" href="https://github.com/d3adlight/Timeline-Overhaul/releases/latest/download/Timeline.dll">Download Timeline.dll</a>
+<a class="btn glass" data-f=".12" href="https://github.com/d3adlight/Timeline-Overhaul">View on GitHub</a>
+</div>
+<p class="note">Version 0.6.1, 3 MB, free. Unofficial: the original is by notnotnotswipez.</p>
+</header>
+
+<section id="freeze" class="wrap">
+<h2>Press both record buttons</h2>
+<p class="lead">The original could lock the game for about four seconds when a take started. Try it: this whole page will freeze with it.</p>
+<div class="two">
+<div class="card glass rec" data-f=".75"><h3>Original Timeline</h3><button class="old glass" id="old" type="button" data-f=".1"><i></i>Record</button><div class="time" id="oldT">0.0 s</div><p id="oldP">On Quest, without microphone permission.</p></div>
+<div class="card glass rec" data-f=".75"><h3>Timeline Overhaul</h3><button class="new glass" id="new" type="button" data-f=".1"><i></i><span id="newL">Record</span></button><div class="time" id="newT">0.0 s</div><p id="newP">Takes start in 4 to 45 milliseconds.</p></div>
+</div>
+</section>
+
+<section class="wrap">
+<div class="card glass" data-f=".5">
+<h2>One player filled this scene</h2>
+<div class="big"><div><strong>15</strong><span>actors, all the same person</span></div><div><strong>70+</strong><span>frames per second on a Quest 3</span></div></div>
+<p class="lead">Both numbers come from the clip behind this page: the actor count from the mod's menu, the frame rate from the headset's own counter during the jumps.</p>
+</div>
+</section>
+
+<section id="menu" class="wrap menu">
+<div class="shot glass" data-f=".15"><img src="menu.jpg" width="1120" height="980" alt="The black and green Timeline menu in the game: Stop recording, Play, Pause, Stop, Takes, Record button, Settings, Save and load"></div>
+<div>
+<h2>A menu that keeps up with you</h2>
+<p class="lead">Record, play, pause and stop are on the first page. Or skip the menu and start takes with a button on your controller.</p>
+<fieldset><legend>Button</legend><div class="chips" id="btns"></div></fieldset>
+<fieldset><legend>How you press it</legend><div class="chips" id="how"></div></fieldset>
+<p class="say" id="say" aria-live="polite"></p>
+</div>
+</section>
+
+<section class="wrap">
+<div class="card glass" data-f=".7">
+<h2>The small things too</h2>
+<div class="list">
+<div><h3>Smoother big scenes</h3><p>Much less work per frame, and actors you can't see can be skipped.</p></div>
+<div><h3>Cancel means cancel</h3><p>The record button also stops a take, or calls off the countdown.</p></div>
+<div><h3>Safer saves</h3><p>Scenes are a list, and it asks before replacing takes you haven't saved.</p></div>
+<div><h3>Voices stay</h3><p>Saving while you're still recording keeps that take's voice.</p></div>
+<div><h3>Clean removal</h3><p>"Remove last take" no longer leaves an actor behind.</p></div>
+<div><h3>Names stick</h3><p>Your save name survives a level change.</p></div>
+</div>
+</div>
+</section>
+
+<section id="install" class="wrap">
+<h2>Install it</h2>
+<div class="card glass" data-f=".7" style="margin-top:36px">
+<ol style="margin-top:0">
+<li><h3>Get the two helpers</h3><p>You need <a href="https://melonwiki.xyz">MelonLoader</a> and <a href="https://github.com/yowchap/BoneLib">BoneLib</a>.</p></li>
+<li><h3>Take out the original</h3><p>Remove the old Timeline.dll from the game's Mods folder. The two can't run together.</p></li>
+<li><h3>Drop in the new one</h3><p>Put the downloaded Timeline.dll in that same Mods folder and start the game.</p></li>
+</ol>
+<p class="warn">Made for and tested on Quest 3. The PC version hasn't been tested. Want your voice in takes? Allow the microphone for BONELAB in the headset settings.</p>
+</div>
+<div class="row" style="margin-top:30px"><a class="btn main glass" data-f=".2" data-g="1" href="https://github.com/d3adlight/Timeline-Overhaul/releases/latest/download/Timeline.dll">Download Timeline.dll</a></div>
+</section>
+</main>
+
+<footer class="wrap"><div class="card glass" data-f=".7">
+<p>Timeline was made by <a href="https://github.com/notnotnotswipez/Timeline">notnotnotswipez</a> and is used here under the MIT license. This is an unofficial version, so please send its bugs to <a href="https://github.com/d3adlight/Timeline-Overhaul/issues">this project</a>, not to the original author.</p>
+<p>Not connected to Stress Level Zero, the makers of BONELAB.</p>
+</div></footer>
+
+<script id="fs" type="x-shader">#version 300 es
+precision highp float;
+#define N 10
+uniform vec2 res;uniform float px,time,scroll,wob,hasVid,vidA;uniform sampler2D vid;
+uniform vec4 box[N];uniform vec4 opt[N];uniform vec3 drop[4];uniform vec3 rip[4];uniform vec2 light;uniform float cold;
+out vec4 o;
+float rb(vec2 p,vec4 b,float r){vec2 h=b.zw*.5;r=min(r,min(h.x,h.y));vec2 q=abs(p-b.xy-h)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+vec4 mat;
+float field(vec2 p){
+  float d=1e5,w=0.;vec3 m=vec3(0.);
+  for(int i=0;i<N;i++){if(box[i].z<1.)continue;float e=rb(p,box[i],opt[i].x);
+    // a glass thing on top of another one cuts its own edge
+    float k=exp(-max(e,-30.)*.12);m+=vec3(opt[i].y,opt[i].z,opt[i].w)*k;w+=k;
+    if(opt[i].w>.5&&e<0.)return e;
+    d=sm(d,e,14.);}
+  for(int i=0;i<4;i++){if(drop[i].z<1.)continue;float e=length(p-drop[i].xy)-drop[i].z;float k=exp(-max(e,-30.)*.12);w+=k;d=sm(d,e,46.);}
+  mat=vec4(m/max(w,1e-4),0.);return d;}
+vec3 scene(vec2 p,float lod){
+  // footage, cropped to fill, drifting a little slower than the page
+  float va=vidA,ra=res.x/res.y;vec2 u=p/res-.5;u.y=u.y*.94+.03*sin(scroll*.9);
+  if(ra>va)u.y*=va/ra;else u.x*=ra/va;
+  vec3 c=textureLod(vid,clamp(u+.5,.002,.998),lod).rgb;
+  float s=smoothstep(.25,1.1,scroll);
+  float l=dot(c,vec3(.25,.6,.15));
+  vec3 g=mix(vec3(.012,.035,.02),vec3(.1,.62,.29),l*l*.9+l*.1);g=mix(g,vec3(.78,1.,.72),smoothstep(.75,1.,l)*.5);
+  g*=1.35;g/=1.+max(l-.3,0.)*1.9;c=mix(c,g,s*.93);c*=mix(mix(.62,.8,s),1.,smoothstep(500.,1000.,res.x));
+  // slow caustic light
+  vec2 q=p/420.;float t=time*.22,w=0.;for(int i=0;i<3;i++){q+=.55*vec2(sin(q.y*1.7+t),cos(q.x*1.5-t*1.2));w+=.06/(.08+abs(sin(q.x+q.y+t)));}
+  c+=vec3(.1,.55,.24)*pow(w*.45,2.)*mix(.05,.24,s);
+  float y=p.y/res.y;c*=mix(1.,mix(.96,.42,smoothstep(.3,1.,y)),1.-s);
+  c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.75,.95,1.1),cold*.75);
+  return c;}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,px*res.y-gl_FragCoord.y)/px;
+  vec2 sh=vec2(0.);float glow=0.;
+  for(int i=0;i<4;i++){float a=time-rip[i].z;if(a<0.||a>2.2)continue;vec2 v=p-rip[i].xy;float r=length(v)+1e-3,x=(r-a*620.)/70.;float k=exp(-x*x)*exp(-a*1.9);sh+=v/r*k*sin(x*3.)*34.;glow+=k*.10;}
+  vec2 q=p+sh;
+  float d=field(q);vec4 M=mat;
+  vec3 c;
+  if(d>1.){c=scene(q,0.);c*=1.-.38*exp(-d/22.)*step(d,140.);c+=vec3(.2,.9,.45)*glow;}
+  if(d<=1.){
+    vec2 e=vec2(1.2,0.);vec2 n=vec2(field(q+e.xy)-field(q-e.xy),field(q+e.yx)-field(q-e.yx));n/=max(length(n),1e-4);
+    float edge=mix(26.,40.,M.x),t=clamp(-d/edge,0.,1.),bend=pow(1.-t,2.4);
+    // the lip of the glass bends light hard, the middle barely
+    vec2 off=-n*bend*(74.+wob*50.);
+    float lod=M.x*4.6*(.35+.65*t);
+    vec3 a=scene(q+off*.88,lod),b=scene(q+off,lod),g=scene(q+off*1.13,lod);
+    vec3 gl=vec3(a.r,b.g,g.b);
+    gl=mix(gl,gl*.52/(1.+max(dot(gl,vec3(.3,.6,.1))-.3,0.)*2.2)+vec3(.006,.045,.022),M.x);
+    float lum=dot(gl,vec3(.3,.6,.1));
+    gl=mix(gl,vec3(.12,.86,.4)+lum*vec3(.35,.3,.3),M.y*.86);
+    float f=dot(n,normalize(light-p));
+    float rim=pow(1.-t,7.);
+    gl+=vec3(.86,1.,.9)*(1.-.7*min(lum,1.))*rim*(.16+.75*pow(max(f,0.),2.)+.42*pow(max(-f,0.),3.));
+    gl+=vec3(.8,1.,.86)*.07*smoothstep(1.,.0,t)*(1.-n.y);
+    gl+=vec3(.2,.9,.45)*glow;
+    c=scene(q,0.);c=mix(gl,c,smoothstep(-.6,1.,d));
+  }
+  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+time)*43758.5)-.5)*.022;
+  o=vec4(c,1.);
+}</script>
+<script>
+{
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)');
+const now=()=>performance.now()/1000;
+let frozen=0,cold=0;const ripples=[];
+const splash=(x,y)=>{if(!calm.matches){ripples.push([x,y,now()]);if(ripples.length>4)ripples.shift()}};
+
+/* record button picker */
+const btn=[['the left stick','Left stick'],['the right stick','Right stick'],['both sticks','Both sticks'],['X','X'],['Y','Y'],['A','A'],['B','B']],how=['Hold','Double tap','Press'];
+$('btns').innerHTML=btn.map((b,i)=>`<label><input type="radio" name="b" id="b${i}" value="${i}" ${i==5?'checked':''}><span>${b[1]}</span></label>`).join('');
+$('how').innerHTML=how.map((h,i)=>`<label><input type="radio" name="h" id="h${i}" value="${i}" ${i==1?'checked':''}><span>${h}</span></label>`).join('');
+const say=()=>{$('say').textContent=`${how[document.querySelector('[name=h]:checked').value]} ${btn[document.querySelector('[name=b]:checked').value][0]} to record.`};
+document.querySelectorAll('.chips input').forEach(i=>i.addEventListener('change',say));say();
+
+/* the freeze */
+const vid=document.createElement('video');Object.assign(vid,{muted:true,loop:true,playsInline:true,preload:'auto',src:'loop.mp4'});
+const play=()=>{if(!calm.matches&&!frozen)vid.play().catch(()=>{})};
+$('old').onclick=()=>{if(frozen)return;frozen=now();vid.pause();$('oldP').textContent='Frozen. Nothing moves until the game wakes up.'};
+let recAt=0;
+$('new').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();if(frozen)return;splash(r.x+r.width/2,r.y+r.height/2);recAt=recAt?0:now();$('newL').textContent=recAt?'Stop':'Record';$('newP').textContent=recAt?'Already recording. Everything kept moving.':'Take saved. Press again for another one.'};
+addEventListener('pointerdown',e=>{if(!frozen&&!e.target.closest('#new'))splash(e.clientX,e.clientY)});
+const clock=()=>{const t=now();
+  if(frozen){const s=t-frozen;$('oldT').textContent=Math.min(4.2,s).toFixed(1)+' s';if(s>=4.2){frozen=0;$('oldP').textContent='4.2 seconds gone before the take began.';play()}}
+  if(recAt&&!frozen)$('newT').textContent=(t-recAt).toFixed(1)+' s'};
+
+/* graphics */
+const cv=$('gl'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+let prog=null;
+if(gl){
+  const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));return x};
+  prog=gl.createProgram();gl.attachShader(prog,mk(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(prog,mk(gl.FRAGMENT_SHADER,$('fs').textContent.trim()));gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(prog));prog=null}
+}
+if(!prog){document.documentElement.classList.add('plain');setInterval(clock,100)}
+else{
+  gl.useProgram(prog);
+  const U={},u=n=>U[n]??=gl.getUniformLocation(prog,n);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([10,60,34,255]));
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  let aspect=16/9,vidLive=false,lastT=-1;
+  const put=s=>{try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s);gl.generateMipmap(gl.TEXTURE_2D);return true}catch(e){return false}};
+  gl.generateMipmap(gl.TEXTURE_2D);
+  const still=new Image();still.onload=()=>{if(!vidLive){put(still);dirty=2}};still.src='poster.jpg';
+  const panes=[...document.querySelectorAll('.glass')];
+  let q=Math.min(devicePixelRatio||1,1.5),W=0,H=0,dirty=2,slow=0,prev=now();
+  const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*q);cv.height=Math.round(H*q);dirty=2};
+  new ResizeObserver(size).observe(cv);size();
+  const m={x:W*.7,y:H*.35,tx:W*.7,ty:H*.35,vx:0,vy:0,r:0,tr:0};
+  addEventListener('pointermove',e=>{m.tx=e.clientX;m.ty=e.clientY;m.tr=e.pointerType=='touch'?0:44;dirty=2},{passive:true});
+  document.documentElement.addEventListener('pointerleave',()=>m.tr=0);
+  let sy=scrollY,wob=0,T=0;
+  addEventListener('scroll',()=>dirty=2,{passive:true});document.querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>dirty=2));
+  const box=new Float32Array(40),opt=new Float32Array(40),drop=new Float32Array(12),rip=new Float32Array(12);
+  const frame=()=>{requestAnimationFrame(frame);clock();
+    const t=now(),dt=Math.min(.05,t-prev);
+    // if the device can't keep up, draw fewer pixels
+    if(document.visibilityState=='visible'&&!frozen){slow=slow*.95+(t-prev>.026?1:0)*.05;if(slow>.6&&q>.6){q*=.8;slow=0;size()}}
+    prev=t;
+    if(calm.matches&&!dirty&&!frozen)return;if(dirty)dirty--;
+    const step=frozen?0:dt;T+=step;cold+=((frozen?1:0)-cold)*Math.min(1,dt*9);
+    if(!frozen){m.vx+=((m.tx-m.x)*120-m.vx*15)*step;m.vy+=((m.ty-m.y)*120-m.vy*15)*step;m.x+=m.vx*step;m.y+=m.vy*step;m.r+=(m.tr-m.r)*Math.min(1,step*8);
+      const ds=scrollY-sy;sy=scrollY;wob+=(Math.min(1,Math.abs(ds)/50)-wob)*Math.min(1,step*7)}
+    if(vid.readyState>=2&&vid.currentTime!=lastT){lastT=vid.currentTime;if(put(vid)){vidLive=true;aspect=vid.videoWidth/vid.videoHeight}}
+    box.fill(0);let n=0;
+    for(const p of panes){const r=p.getBoundingClientRect();if(r.bottom<-60||r.top>H+60||n>9)continue;
+      box.set([r.x,r.y,r.width,r.height],n*4);opt.set([parseFloat(getComputedStyle(p).borderTopLeftRadius)*(p.closest('.rec button')?9:1),+p.dataset.f||0,+p.dataset.g||0,p.tagName=='BUTTON'?1:0],n*4);n++}
+    drop.fill(0);const k=Math.min(1,W/1100),sc=scrollY/H;drop.set([m.x,m.y,calm.matches?0:m.r],0);
+    // three loose drops that wander and stick to whatever they touch
+    const wrap=(y,r)=>{const h=H+4*r;return((y+2*r)%h+h)%h-2*r};
+    [[.80,.30,78,.31],[.67,.52,46,.47],[.90,.60,34,.38]].forEach((d,i)=>drop.set([W*(d[0]+.05*Math.sin(T*d[3]+i*2)),wrap(H*(d[1]+.06*Math.cos(T*d[3]*1.3+i))-scrollY*(.5+.17*i),d[2]),d[2]*(.55+.45*k)],3+i*3));
+    rip.fill(-9);ripples.forEach((r,i)=>rip.set([r[0],r[1],r[2]-t+T],i*3));
+    gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(u('res'),W,H);gl.uniform1f(u('px'),cv.height/H);gl.uniform1f(u('time'),T);gl.uniform1f(u('scroll'),sc);gl.uniform1f(u('wob'),wob);gl.uniform1f(u('vidA'),aspect);gl.uniform1f(u('cold'),cold);
+    gl.uniform2f(u('light'),m.x,m.y-260);gl.uniform4fv(u('box'),box);gl.uniform4fv(u('opt'),opt);gl.uniform3fv(u('drop'),drop);gl.uniform3fv(u('rip'),rip);
+    gl.drawArrays(gl.TRIANGLES,0,3)};
+  requestAnimationFrame(frame);play();
+  document.addEventListener('visibilitychange',()=>document.hidden?vid.pause():play());addEventListener('pointerdown',play,{once:true});
+  calm.addEventListener('change',()=>{calm.matches?vid.pause():play();dirty=2});
+}
+}
+</script>
+</body>
+</html>
