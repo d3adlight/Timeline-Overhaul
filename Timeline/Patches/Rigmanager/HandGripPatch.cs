@@ -1,4 +1,4 @@
-﻿using BoneLib;
+using BoneLib;
 using HarmonyLib;
 using Il2CppSLZ.Marrow;
 using Il2CppSLZ.Marrow.Interaction;
@@ -42,7 +42,9 @@ namespace Timeline.Patches.Rigmanager
     public class InventorySlotDropPatch {
         public static void Postfix(InventorySlotReceiver __instance, IGrippable host) {
             if (WorldPlayer.recording && WorldPlayer.currentRigmanagerRecorder != null) {
-                if (__instance.GetComponentInParent<RigManager>().GetInstanceID() == Player.RigManager.GetInstanceID()) {
+                RigManager owner = __instance.GetComponentInParent<RigManager>();
+                // Not every item ends up in the holster it was let go at.
+                if (owner && __instance._slottedWeapon && owner.GetInstanceID() == Player.RigManager.GetInstanceID()) {
                     MarrowEntityRecorder marrowEntityRecorder = RecordingUtils.GetMarrowEntityRecorderFromGameObject<MarrowEntityRecorder>(__instance._slottedWeapon.gameObject, true);
 
                     if (marrowEntityRecorder == null)

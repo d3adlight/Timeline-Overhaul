@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,7 @@ namespace Timeline.WorldRecording.StateCapturers
     public class FloatCapturer : SerializableMember
     {
         SortedList<float, float> frames = new SortedList<float, float>();
+        private FrameCursor cursor;
 
         public FloatCapturer()
         {
@@ -53,37 +54,22 @@ namespace Timeline.WorldRecording.StateCapturers
 
         public float GetValue(float sceneTime)
         {
-            float previousFrame = 0;
-            float nextFrame = 0;
+            int nextIndex = cursor.FindNext(frames, sceneTime);
 
-            float previousFrameTime = 0;
-            float nextFrameTime = 0;
-
-            bool foundPrev = false;
-            bool foundNext = false;
-
-            foreach (var floatKeyFrame in frames)
+            if (nextIndex < frames.Count)
             {
-                if (floatKeyFrame.Key > sceneTime)
-                {
-                    foundNext = true;
-                    nextFrame = floatKeyFrame.Value;
-                    nextFrameTime = floatKeyFrame.Key;
-                    break;
-                }
-                foundPrev = true;
-                previousFrame = floatKeyFrame.Value;
-                previousFrameTime = floatKeyFrame.Key;
-            }
+                float nextFrame = frames.Values[nextIndex];
 
-            if (foundNext)
-            {
-                if (!foundPrev)
+                if (nextIndex == 0)
                 {
                     return nextFrame;
                 }
                 else
                 {
+                    float previousFrame = frames.Values[nextIndex - 1];
+                    float previousFrameTime = frames.Keys[nextIndex - 1];
+                    float nextFrameTime = frames.Keys[nextIndex];
+
                     float closeness = (sceneTime - previousFrameTime) / (nextFrameTime - previousFrameTime);
                     return Mathf.Lerp(previousFrame, nextFrame, closeness);
                 }

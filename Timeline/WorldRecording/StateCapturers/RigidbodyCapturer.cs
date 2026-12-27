@@ -1,4 +1,4 @@
-﻿using Il2CppSLZ.Marrow.Interaction;
+using Il2CppSLZ.Marrow.Interaction;
 using Il2CppSLZ.Marrow.SceneStreaming;
 using MelonLoader;
 using System;
@@ -62,23 +62,13 @@ namespace Timeline.WorldRecording.StateCapturers
                 {
                     Rigidbody targetBody = cachedBody._rigidbody;
 
-                    TransformFrame previousFrame = default;
-                    TransformFrame nextFrame = default;
+                    int nextIndex = cursor.FindNext(frames, sceneTime);
 
-                    bool foundPrev = false;
-                    bool foundNext = false;
+                    bool foundPrev = nextIndex > 0;
+                    bool foundNext = nextIndex < frames.Count;
 
-                    foreach (var transformKeyframe in frames)
-                    {
-                        if (transformKeyframe.Key > sceneTime)
-                        {
-                            foundNext = true;
-                            nextFrame = transformKeyframe.Value;
-                            break;
-                        }
-                        foundPrev = true;
-                        previousFrame = transformKeyframe.Value;
-                    }
+                    TransformFrame nextFrame = foundNext ? frames.Values[nextIndex] : default;
+                    TransformFrame previousFrame = foundPrev ? frames.Values[nextIndex - 1] : default;
 
                     if (foundNext)
                     {

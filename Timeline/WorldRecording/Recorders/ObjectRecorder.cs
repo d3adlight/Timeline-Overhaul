@@ -1,4 +1,4 @@
-﻿using MelonLoader;
+using MelonLoader;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -31,6 +31,9 @@ namespace Timeline.WorldRecording.Recorders
         public GameObject targetObject;
 
         public bool hidden = false;
+
+        // The actor this was recorded with is stopped (dead, for example), so it must not show up anymore. Not saved.
+        public bool ownerStopped = false;
 
         
 
@@ -207,22 +210,27 @@ namespace Timeline.WorldRecording.Recorders
 
             
 
-            foreach (var recordingEvent in recordingEvents) {
-                if (recordingEvent.Key < sceneTime)
+            // Runs every frame for every recorder. By index, because foreach over a SortedList allocates.
+            IList<float> eventTimes = recordingEvents.Keys;
+            IList<RecordingEvent> events = recordingEvents.Values;
+
+            for (int i = 0; i < events.Count; i++) {
+                RecordingEvent recordingEvent = events[i];
+
+                // Check the flag first, it is cheaper than looking up the time.
+                if (!recordingEvent.ranEvent)
                 {
-                    if (!recordingEvent.Value.ranEvent)
+                    if (eventTimes[i] < sceneTime)
                     {
-                        lastEvent = recordingEvent.Value;
+                        lastEvent = recordingEvent;
                         break;
                     }
                 }
-                else {
+                else if (!(eventTimes[i] < sceneTime)) {
 
                     // This event was triggered, but we haven't gotten there yet. We went back.
-                    if (recordingEvent.Value.ranEvent) {
-                        recordingEvent.Value.ranEvent = false;
-                        wentBackInTime = true;
-                    }
+                    recordingEvent.ranEvent = false;
+                    wentBackInTime = true;
                 }
             }
 
@@ -263,6 +271,39 @@ namespace Timeline.WorldRecording.Recorders
                 }
                 lastEvent.ranEvent = true;
             }
+        }
+
+        // Passes over events without doing them. Later ones keep their flag, so going back in time is still noticed.
+        // Stops at the first one the check says must happen.
+        public bool SkipEvents(float sceneTime, Func<RecordingEvent, bool> mustRun = null) {
+            IList<float> eventTimes = recordingEvents.Keys;
+            IList<RecordingEvent> events = recordingEvents.Values;
+
+            for (int i = 0; i < events.Count && eventTimes[i] < sceneTime; i++) {
+                if (events[i].ranEvent) {
+                    continue;
+                }
+                if (mustRun != null && mustRun(events[i])) {
+                    return true;
+                }
+                events[i].ranEvent = true;
+            }
+
+            return false;
+        }
+
+        // Whether the recording has it switched on at this time.
+        public bool WasActiveAt(float sceneTime) {
+            bool active = true;
+            foreach (var recorded in recordingEvents) {
+                if (recorded.Key >= sceneTime) {
+                    break;
+                }
+                if (recorded.Value is Timeline.WorldRecording.Events.BuiltIn.ObjectDisableEvent change) {
+                    active = change.active;
+                }
+            }
+            return active;
         }
 
         public void MarkAllEventsAsNotRun() {

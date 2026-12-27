@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -67,6 +67,11 @@ namespace Timeline.WorldRecording.Events.BuiltIn
             }
             else {
                 ObjectRecorder targetRecorder = WorldPlayer.Instance.GetObjectRecorder(recorderID);
+
+                if ((targetRecorder is RigmanagerRecorder rig && rig.stopped) || (targetRecorder is MarrowEntityRecorder entity && entity.IsStopped())) {
+                    marrowEntityRecorder.leftBehind = true;
+                    return;
+                }
 
                 if (targetRecorder is RigmanagerRecorder) {
                     marrowEntityRecorder.PinToAvailableActorBone(recorderID, (HumanBodyBones) secondaryData);

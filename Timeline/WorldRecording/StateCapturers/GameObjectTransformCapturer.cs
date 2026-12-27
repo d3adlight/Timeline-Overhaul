@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,12 +12,14 @@ namespace Timeline.WorldRecording.StateCapturers
     public class GameObjectTransformCapturer : SerializableMember
     {
         internal SortedList<float, TransformFrame> frames = new SortedList<float, TransformFrame>();
+        internal FrameCursor cursor;
+
+        // For other mods: leaves the object alone during playback (a limb that was cut off, for example).
+        public bool suspended = false;
+
         public Transform targetTransform;
         public Transform lastAnchor;
         public Transform anchor;
-
-        Vector3 lastLocalPosition;
-        Quaternion lastLocalRotation;
 
         private const float distanceMargin = 0.00005f;
 
@@ -68,10 +70,10 @@ namespace Timeline.WorldRecording.StateCapturers
 
             Vector3 savedPos = targetTransform.position;
             Quaternion savedRot = targetTransform.rotation;
-            Vector3 rotEul = savedRot.eulerAngles;
 
             if (!force) {
-                if (ShouldIgnoreCapture(savedPos, rotEul))
+                // No capturer looks at the angles, and working them out for every bone is slow.
+                if (ShouldIgnoreCapture(savedPos, default))
                 {
                     return;
                 }
@@ -82,9 +84,6 @@ namespace Timeline.WorldRecording.StateCapturers
                 savedPos = relPos;
                 savedRot = relRot;
             }
-
-            lastLocalPosition = targetTransform.localPosition;
-            lastLocalRotation = targetTransform.localRotation;
 
             TransformFrame frame = new TransformFrame() {
                 position = savedPos,
@@ -101,6 +100,36 @@ namespace Timeline.WorldRecording.StateCapturers
         public virtual bool ShouldIgnoreCapture(Vector3 currentPos, Vector3 rotEul) {
             //return GetMargin(lastPosition, currentPos) < distanceMargin && GetMargin(lastRotation, rotEul) < distanceMargin;
             return false;
+        }
+
+        // When the object is used again after this time: it lay still and moves again, or (casings and magazines, which the
+        // game reuses) it jumps from the ground back up to the gun. Infinity if that never happens.
+        internal static float FindReuse(SortedList<float, TransformFrame> frames, float now, float initTime, bool gunPart) {
+            IList<TransformFrame> all = frames.Values;
+
+            for (int i = 1; i < all.Count; i++) {
+                TransformFrame next = all[i];
+                if (next.time <= now) {
+                    continue;
+                }
+                TransformFrame previous = all[i - 1];
+
+                // The first frame is always stored at 0, also for things that appeared later.
+                if (next.time - Math.Max(previous.time, initTime) > 0.3f) {
+                    return previous.time;
+                }
+
+                if (gunPart) {
+                    float x = next.position.x - previous.position.x;
+                    float y = next.position.y - previous.position.y;
+                    float z = next.position.z - previous.position.z;
+                    if (y > 0.3f && x * x + y * y + z * z > 0.25f) {
+                        return previous.time;
+                    }
+                }
+            }
+
+            return float.PositiveInfinity;
         }
 
         public Vector3 GetFirstAvailablePosition() {
@@ -131,7 +160,7 @@ namespace Timeline.WorldRecording.StateCapturers
         }
 
         private float GetMargin(Vector3 first, Vector3 second) {
-            return (first - second).sqrMagnitude;
+            return FastMath.SqrDistance(first, second);
         }
 
         public void ClearAllDataAfterTime(float sceneTime) {
@@ -154,30 +183,24 @@ namespace Timeline.WorldRecording.StateCapturers
         }
 
         public virtual void ApplyToObject(float sceneTime, Transform toApply, TransformUpdateMode transformUpdateMode = TransformUpdateMode.BOTH) {
-            if (!toApply) {
+            if (suspended || !FastMath.IsAlive(toApply)) {
                 return;
             }
 
-            TransformFrame previousFrame = default;
-            TransformFrame nextFrame = default;
+            int nextIndex = cursor.FindNext(frames, sceneTime);
 
-            bool foundPrev = false;
-            bool foundNext = false;
-
-            float firstEverTime = GetFirstAvailableTime();
-            
-
-            foreach (var transformKeyframe in frames)
-            {
-                if (transformKeyframe.Key > sceneTime)
-                {
-                    foundNext = true;
-                    nextFrame = transformKeyframe.Value;
-                    break;
-                }
-                foundPrev = true;
-                previousFrame = transformKeyframe.Value;
+            // Nothing left to move towards.
+            if (nextIndex >= frames.Count) {
+                return;
             }
+
+            bool foundPrev = nextIndex > 0;
+            bool foundNext = true;
+
+            TransformFrame nextFrame = frames.Values[nextIndex];
+            TransformFrame previousFrame = foundPrev ? frames.Values[nextIndex - 1] : default;
+
+            float firstEverTime = frames.Values[0].time;
 
             bool updatePos = false;
             bool updateRot = false;
@@ -193,7 +216,7 @@ namespace Timeline.WorldRecording.StateCapturers
 
             bool hasAnchor = false;
 
-            if (anchor) {
+            if (FastMath.IsAlive(anchor)) {
                 hasAnchor = true;
             }
 
@@ -287,8 +310,8 @@ namespace Timeline.WorldRecording.StateCapturers
                     }
 
                     if (updatePos && updateRot) {
-                        Vector3 targetPos = Vector3.Lerp(prevFramePos, nextFramePos, closeness);
-                        Quaternion targetRot = Quaternion.Lerp(prevFrameRot, nextFrameRot, closeness);
+                        Vector3 targetPos = FastMath.Lerp(prevFramePos, nextFramePos, closeness);
+                        Quaternion targetRot = FastMath.Lerp(prevFrameRot, nextFrameRot, closeness);
 
                         /*if (hasAnchor)
                         {
@@ -298,7 +321,7 @@ namespace Timeline.WorldRecording.StateCapturers
                         toApply.SetPositionAndRotation(targetPos, targetRot);
                     }
                     else if (updateRot) {
-                        Quaternion targetRot = Quaternion.Lerp(prevFrameRot, nextFrameRot, closeness);
+                        Quaternion targetRot = FastMath.Lerp(prevFrameRot, nextFrameRot, closeness);
                         toApply.rotation = targetRot;
                     }
                 }

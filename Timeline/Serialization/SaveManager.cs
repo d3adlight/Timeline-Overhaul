@@ -1,4 +1,4 @@
-﻿using MelonLoader;
+using MelonLoader;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,8 +48,9 @@ namespace Timeline.Serialization
         {
             string filePath = Path.Combine(TIMELINE_SAVE_DIRECTORY, name + TIMELINE_SAVE_EXTENSION);
 
-            WorldPlayer.Instance.TriggerSaveCallback();
+            // Stopping comes first, a take that is still running only gets its voice then.
             WorldPlayer.Instance.Stop();
+            WorldPlayer.Instance.TriggerSaveCallback();
 
             // Timeline data plus binary version number.
             BinaryStream totalStream = new BinaryStream(TimelineMainClass.timelineHolder.GetSize() + sizeof(int));

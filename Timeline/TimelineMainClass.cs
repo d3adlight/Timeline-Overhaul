@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using BoneLib;
 using BoneLib.BoneMenu;
@@ -21,13 +21,14 @@ using Timeline.WorldRecording.Extras.Impl;
 using Timeline.WorldRecording.Extras.Visual;
 using Timeline.WorldRecording.Recorders;
 using Timeline.WorldRecording.StateCapturers;
+using Timeline.WorldRecording.Utils;
 using UnityEngine;
 using static MelonLoader.MelonLogger;
 
 namespace Timeline
 {
     public static class TimelineModInfo {
-        public const string VERSION = "0.5.2";
+        public const string VERSION = "0.6.1";
     }
     public class TimelineMainClass : MelonMod
     {
@@ -122,6 +123,9 @@ namespace Timeline
             if (timelineHolder != null)
             {
                 TimerManager.Update();
+                RecordBind.Update();
+                RecordingUtils.Update();
+                BonemenuHandler.Update();
 
                 if (!HelperMethods.IsAndroid()) {
                     bool ignoreUI = timelineHolder.IgnoreUIInputs();
@@ -166,7 +170,7 @@ namespace Timeline
                 {
                     if (Player.LeftController.GetMenuTap() && !Player.LeftHand.HasAttachedObject())
                     {
-                        timelineHolder.worldPlayer.Stop();
+                        RecordingUtils.StopTake();
                     }
                 }
             }

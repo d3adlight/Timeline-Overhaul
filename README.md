@@ -1,0 +1,56 @@
+# Timeline Overhaul
+
+A faster, friendlier version of [Timeline](https://github.com/notnotnotswipez/Timeline) by **notnotnotswipez**, the BONELAB mod that records you and plays you back as actors in a scene. Made with Quest 3 in mind.
+
+![A drawing of the menu](docs/menu.png)
+
+*A drawing of the menu, not a screenshot.*
+
+## What is different
+
+**Recording**
+- No more freeze of about 4 seconds when a take starts on Quest without microphone permission. Takes now start in 4 to 45 ms.
+- A record button you can choose: a stick click, both sticks, X, Y, A or B, as a hold, a double tap or a press. The same button stops a take or cancels the countdown. It starts as "hold the left stick".
+- Actors of earlier takes load one by one during the countdown.
+
+**Playback**
+- Much less work per frame, so scenes can have more actors.
+- Actors outside the view can be skipped (on by default on Quest).
+
+**Menu**
+- A new black and green BoneMenu with Record, Play, Pause and Stop on the first page.
+- Saved scenes are a list, with a question before one replaces takes you have not saved.
+
+**Fixes**
+- "Remove Last Take" no longer leaves the actor behind when a take started with a prop in hand.
+- Saving during a take keeps its voice.
+- The save name survives a level change.
+- Stopping during the countdown really cancels the take.
+
+## Install
+
+1. You need [MelonLoader](https://melonwiki.xyz) and [BoneLib](https://github.com/yowchap/BoneLib).
+2. Download `Timeline.dll` from the releases page.
+3. Put it in the `Mods` folder of the game. Remove the original `Timeline.dll` first, they cannot run together.
+
+It is made for and tested on Quest 3. The PC version has not been tested.
+
+Want your voice in takes? Allow the microphone for BONELAB in the headset settings.
+
+## Build
+
+You need the .NET 8 SDK and the game's Il2Cpp assemblies, which MelonLoader makes.
+
+```
+dotnet build Timeline/Timeline.csproj -c Release -p:MelonDir=<MelonLoader net8 folder> -p:Il2CppDir=<Il2CppAssemblies folder> -p:ModsDir=<Mods folder with BoneLib.dll>
+```
+
+The pictures of the menu are drawn by `tools/menuart` (Windows only):
+
+```
+dotnet run --project tools/menuart -c Release -- Timeline/Resources/menu
+```
+
+## Credits
+
+Timeline was made by [notnotnotswipez](https://github.com/notnotnotswipez/Timeline) and is used here under the MIT license, see `LICENSE.txt`. This is an unofficial version, so please do not send its bugs to the original author.

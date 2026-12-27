@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using Il2CppSLZ.Bonelab;
 using System;
 using System.Collections.Generic;
@@ -9,6 +9,7 @@ using Timeline.Audio;
 using Timeline.Patches.PoolPatch;
 using Timeline.WorldRecording;
 using Timeline.WorldRecording.Recorders;
+using Timeline.WorldRecording.Utils;
 
 namespace Timeline.Patches.Load
 {
@@ -22,8 +23,11 @@ namespace Timeline.Patches.Load
             TimelineAudioManager.EndMicrophoneRecording((clip) => {
             
             });
+            TimelineAudioManager.CloseMicrophone();
             TimelineAudioManager.ClearAudioCache();
+            RecordingUtils.ForgetCountdown();
             TimelineMainClass.timelineHolder = null;
+            WorldPlayer.currentRigmanagerRecorder = null;
             WorldPlayer.recording = false;
             WorldPlayer.playing = false;
             WorldPlayer.paused = false;

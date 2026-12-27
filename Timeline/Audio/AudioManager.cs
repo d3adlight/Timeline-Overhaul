@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -29,8 +29,16 @@ namespace Timeline.Audio
         public static float loudnessMultiplier = 5f;
 
         public static bool recording = false;
-        private static float _recordTimeStart = 0;
         private static AudioClip _recordingClip;
+
+        // The microphone records into this many seconds over and over, and gets emptied into _captured while recording.
+        // One big clip for the longest possible take cost about 176 MB, and probably the 4 second freeze when a take starts.
+        const int _micLoopSeconds = 20;
+        const int _micFrequency = 44100;
+
+        private static float[] _captured = new float[0];
+        private static int _capturedCount = 0;
+        private static int _micReadPosition = 0;
 
         private static Dictionary<string, AudioClip> _cachedAudioClipMemMap = new Dictionary<string, AudioClip>();
         private static List<Tuple<float, float>> pauses = new List<Tuple<float, float>>();
@@ -49,8 +57,72 @@ namespace Timeline.Audio
             }
         }
 
+        // Asking Unity for microphones takes over 4 seconds on Quest when the game is not allowed to use one, so ask Android first.
+        // Without permission nothing here may touch Microphone.
+        public static bool MicrophoneAllowed() {
+            if (_microphoneFailed) {
+                return false;
+            }
+
+            if (!BoneLib.HelperMethods.IsAndroid()) {
+                return true;
+            }
+
+            try {
+                return UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone);
+            }
+            catch (Exception ex) {
+                TimelineLogger.Error("Could not ask about the microphone, recording without voice: " + ex.Message);
+                _microphoneFailed = true;
+                return false;
+            }
+        }
+
+        // Did not start once, so it is not tried again until the game restarts.
+        private static bool _microphoneFailed = false;
+
+        // Opens the microphone when the countdown starts, so nothing has to wait for it when the take does.
+        public static void OpenMicrophone() {
+            if (_recordingClip || !MicrophoneAllowed()) {
+                return;
+            }
+
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+
+            try {
+                _recordingClip = Microphone.Start(GlobalSettings.targetMic, true, _micLoopSeconds, _micFrequency);
+            }
+            catch (Exception ex) {
+                TimelineLogger.Error("Microphone: " + ex.Message);
+            }
+
+            TimelineLogger.Msg($"Microphone opened in {timer.ElapsedMilliseconds} ms");
+
+            if (!_recordingClip) {
+                TimelineLogger.Error("The microphone did not start, recording without voice until the game restarts.");
+                _microphoneFailed = true;
+            }
+        }
+
+        // For a countdown that never became a take.
+        public static void CloseMicrophone() {
+            if (recording || !_recordingClip) {
+                return;
+            }
+
+            Microphone.End(GlobalSettings.targetMic);
+            GameObject.Destroy(_recordingClip);
+            _recordingClip = null;
+        }
+
         public static void StartMicrophoneRecording() {
             if (recording) {
+                return;
+            }
+
+            OpenMicrophone();
+
+            if (!_recordingClip) {
                 return;
             }
 
@@ -58,10 +130,37 @@ namespace Timeline.Audio
             sampleOffset = 0;
             pauses.Clear();
 
-            // Max of 999 seconds. Nobodies recording their audio for that long brah.
-            // It gets trimmed when its done anyway.
-            _recordingClip = Microphone.Start(GlobalSettings.targetMic, true, 999, 44100);
-            _recordTimeStart = Time.realtimeSinceStartup;
+            _captured = new float[_micFrequency * 30];
+            _capturedCount = 0;
+            // Leaves out what it heard during the countdown.
+            _micReadPosition = Microphone.GetPosition(GlobalSettings.targetMic);
+        }
+
+        // Samples the microphone recorded since the last read.
+        private static int GetUnreadSamples() {
+            int length = _recordingClip.samples;
+            return (Microphone.GetPosition(GlobalSettings.targetMic) - _micReadPosition + length) % length;
+        }
+
+        private static void ReadMicrophone(int count) {
+            if (count <= 0) {
+                return;
+            }
+
+            // Continues at the start of the clip when it reaches the end.
+            Il2CppStructArray<float> chunk = new Il2CppStructArray<float>((long)count);
+            _recordingClip.GetData(chunk, _micReadPosition);
+
+            if (_capturedCount + count > _captured.Length) {
+                Array.Resize(ref _captured, Math.Max(_captured.Length * 2, _capturedCount + count));
+            }
+
+            for (int i = 0; i < count; i++) {
+                _captured[_capturedCount + i] = chunk[i];
+            }
+
+            _capturedCount += count;
+            _micReadPosition = (_micReadPosition + count) % _recordingClip.samples;
         }
 
         public static void EndMicrophoneRecording(Action<AudioClip> onClipReceived) {
@@ -69,22 +168,28 @@ namespace Timeline.Audio
                 return;
             }
 
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+
+            // Has to be read before the microphone stops, its position is gone after that.
+            ReadMicrophone(GetUnreadSamples());
+
             recording = false;
             Microphone.End(GlobalSettings.targetMic);
 
-            float time = Time.realtimeSinceStartup;
-            float diff = time - _recordTimeStart;
-
-            // Trim the clip to only what was actually recorded.
-            AudioClip trimmedClip = Trim(_recordingClip, diff);
-
             // Remove game stutters
-            AudioClip pauselessClip = FilterPausesFromAudioClip(trimmedClip, pauses);
+            float[] samples = RemovePauses(_captured, _capturedCount, pauses);
+            _captured = new float[0];
 
-            
-            
-            onClipReceived.Invoke(pauselessClip);
+            if (samples.Length > 0) {
+                AudioClip voiceClip = AudioClip.Create("RETURNED_NO_PAUSES", samples.Length, 1, _micFrequency, false);
+                voiceClip.SetData(samples, 0);
+                onClipReceived.Invoke(voiceClip);
+            }
 
+            TimelineLogger.Msg($"Voice clip of {samples.Length / (float) _micFrequency:0.0} s made in {timer.ElapsedMilliseconds} ms");
+
+            // Unity never frees it by itself.
+            GameObject.Destroy(_recordingClip);
             _recordingClip = null;
 
         }
@@ -99,7 +204,13 @@ namespace Timeline.Audio
             // Instantly becomes out of sync with our world time
 
             // We must manually do the correction by sampling when the microphone should drop and for how long
-            int currentMicPos = Microphone.GetPosition(GlobalSettings.targetMic) - sampleOffset;
+            int unread = GetUnreadSamples();
+            int currentMicPos = _capturedCount + unread - sampleOffset;
+
+            // A tenth of a second at a time is plenty.
+            if (unread >= _micFrequency / 10) {
+                ReadMicrophone(unread);
+            }
 
             // Sample space to realtime conversion
             float realTime = ((float)currentMicPos / (float)44100f);
@@ -122,7 +233,8 @@ namespace Timeline.Audio
                 // Offset all future sample readings by how many we cut just now
                 sampleOffset += sampleDiff;
 
-                pauses.Add(new Tuple<float, float>(toSampleSpace, playHeadOffset));
+                // Where the pause starts in the full recording, so with everything cut before it added back.
+                pauses.Add(new Tuple<float, float>(toSampleSpace + sampleOffset - sampleDiff, playHeadOffset));
             }
         }
 
@@ -161,7 +273,7 @@ namespace Timeline.Audio
                 startSample = 0;
             }
 
-            Il2CppStructArray<float> waveData = new Il2CppStructArray<float>(_sampleWindow);
+            Il2CppStructArray<float> waveData = new Il2CppStructArray<float>((long)_sampleWindow);
             clip.GetData(waveData, startSample);
 
             float totalLoudness = 0;
@@ -276,7 +388,7 @@ namespace Timeline.Audio
 
         public static byte[] AudioClipToWavBytes(AudioClip clip)
         {
-            Il2CppStructArray<float> samples = new Il2CppStructArray<float>(clip.samples * clip.channels);
+            Il2CppStructArray<float> samples = new Il2CppStructArray<float>((long)clip.samples * clip.channels);
             clip.GetData(samples, 0);
 
             int sampleCount = samples.Length;
@@ -328,89 +440,35 @@ namespace Timeline.Audio
             return wavFileBytes;
         }
 
-        // Ridiculous method
-        private static AudioClip FilterPausesFromAudioClip(AudioClip clip, List<Tuple<float, float>> markers)
+        // Cuts out what the microphone recorded while the game was stuck.
+        private static float[] RemovePauses(float[] source, int totalSamples, List<Tuple<float, float>> markers)
         {
-
-            int totalFrames = clip.samples;
-            int channels = clip.channels;
-            Il2CppStructArray<float> clipData = new Il2CppStructArray<float>(totalFrames * channels);
-            clip.GetData(clipData, 0);
-
-            List<float> trimmedData = new List<float>();
-
-            int lastFrameIndex = 0;
+            float[] kept = new float[totalSamples];
+            int keptCount = 0;
+            int lastIndex = 0;
 
             foreach (var marker in markers)
             {
-                int markerFrameIndex = (int) marker.Item1;
-                int pauseFrameCount = (int) (marker.Item2 * clip.frequency);
+                int markerIndex = Math.Min((int) marker.Item1, totalSamples);
+                int count = markerIndex - lastIndex;
 
-                int framesToCopy = markerFrameIndex - lastFrameIndex;
-                if (framesToCopy > 0)
+                if (count > 0)
                 {
-                    int sampleCount = framesToCopy * channels;
-                    int startIndex = lastFrameIndex * channels;
-                    for (int i = 0; i < sampleCount; i++)
-                    {
-                        trimmedData.Add(clipData[startIndex + i]);
-                    }
+                    Array.Copy(source, lastIndex, kept, keptCount, count);
+                    keptCount += count;
                 }
-                lastFrameIndex = markerFrameIndex + pauseFrameCount;
+
+                lastIndex = Math.Max(lastIndex, (int) marker.Item1 + (int) (marker.Item2 * _micFrequency));
             }
 
-            if (lastFrameIndex < totalFrames)
+            if (lastIndex < totalSamples)
             {
-                int framesToCopy = totalFrames - lastFrameIndex;
-                int sampleCount = framesToCopy * channels;
-                int startIndex = lastFrameIndex * channels;
-                for (int i = 0; i < sampleCount; i++)
-                {
-                    trimmedData.Add(clipData[startIndex + i]);
-                }
+                Array.Copy(source, lastIndex, kept, keptCount, totalSamples - lastIndex);
+                keptCount += totalSamples - lastIndex;
             }
 
-            int newFrameCount = trimmedData.Count / channels;
-            AudioClip trimmedClip = AudioClip.Create("RETURNED_NO_PAUSES", newFrameCount, channels, clip.frequency, false);
-            trimmedClip.SetData(trimmedData.ToArray(), 0);
-
-            return trimmedClip;
-        }
-
-        public static AudioClip Trim(AudioClip clip, float cutoffTime)
-        {
-            if (clip == null)
-            {
-                return null;
-            }
-
-            int totalSamplesPerChannel = clip.samples;
-            int sampleRate = clip.frequency;
-            int channels = clip.channels;
-
-            int cutoffSampleCount = Mathf.FloorToInt(cutoffTime * sampleRate);
-
-            // Its already short enough so we don't have to trim it.
-            if (cutoffSampleCount >= totalSamplesPerChannel)
-            {
-                return clip;
-            }
-
-            Il2CppStructArray<float> originalData = new Il2CppStructArray<float>(totalSamplesPerChannel * channels);
-            clip.GetData(originalData, 0);
-
-            int trimmedDataLength = cutoffSampleCount * channels;
-            float[] trimmedData = new float[trimmedDataLength];
-
-            for (int i = 0; i < trimmedDataLength; i++) {
-                trimmedData[i] = originalData[i];
-            }
-
-            AudioClip trimmedClip = AudioClip.Create(clip.name, cutoffSampleCount, channels, sampleRate, false);
-
-            trimmedClip.SetData(trimmedData, 0);
-
-            return trimmedClip;
+            Array.Resize(ref kept, keptCount);
+            return kept;
         }
     }
 }

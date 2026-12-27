@@ -1,4 +1,4 @@
-﻿using BoneLib;
+using BoneLib;
 using Il2CppSLZ.Marrow;
 using Il2CppSLZ.Marrow.Interaction;
 using Il2CppSLZ.Marrow.Pool;
@@ -16,6 +16,7 @@ using Timeline.Logging;
 using Timeline.Patches.PoolPatch;
 using Timeline.Serialization;
 using Timeline.Serialization.Binary;
+using Timeline.WorldRecording.Events;
 using Timeline.WorldRecording.Events.BuiltIn;
 using Timeline.WorldRecording.Extensions;
 using Timeline.WorldRecording.Extras;
@@ -43,6 +44,100 @@ namespace Timeline.WorldRecording.Recorders
         public RigmanagerRecorder lastRigmanagerRecorderParent;
 
         public bool hasPin = false;
+
+        // For other mods: stops playback from moving the prop, so it can be dropped.
+        public bool released = false;
+
+        // A stopped actor would have picked it up here. The rest of its movement is relative to a hand that never came.
+        public bool leftBehind = false;
+
+        // It should have appeared again, but its actor is stopped.
+        public bool heldBack = false;
+
+        // Casing, bullet or magazine.
+        private bool gunPart = false;
+
+        private float reusedAt = float.NaN;
+
+        // Lets what was already flying land, but nothing after that.
+        public void CheckReuse(float sceneTime) {
+            if (leftBehind || capturers.Count == 0) {
+                return;
+            }
+            if (float.IsNaN(reusedAt)) {
+                reusedAt = GameObjectTransformCapturer.FindReuse(capturers[0].frames, sceneTime, initTime, gunPart);
+            }
+            if (sceneTime >= reusedAt) {
+                leftBehind = true;
+            }
+        }
+
+        public void ForgetStop() {
+            leftBehind = false;
+            reusedAt = float.NaN;
+
+            if (heldBack) {
+                heldBack = false;
+                if (targetObject) {
+                    targetObject.SetActive(WasActiveAt(WorldPlayer.playHead));
+                }
+            }
+        }
+
+        // The actor that holds it, also when it is in something else that is held (a magazine in a gun).
+        private RigmanagerRecorder FindHolder(out bool inReleased) {
+            MarrowEntityRecorder current = this;
+            inReleased = false;
+
+            for (int i = 0; i < 8 && current != null; i++) {
+                if (current.released || current.leftBehind) {
+                    inReleased = true;
+                }
+                if (current.lastRigmanagerRecorderParent != null) {
+                    return current.lastRigmanagerRecorderParent;
+                }
+                current = current.lastEntityRecorderParent;
+            }
+
+            return null;
+        }
+
+        public bool IsStopped() {
+            RigmanagerRecorder holder = FindHolder(out bool inReleased);
+            return inReleased || (holder != null && holder.stopped);
+        }
+
+        // Someone who is still alive takes it.
+        public static bool IsTakenByLivingActor(RecordingEvent recordingEvent) {
+            return recordingEvent is MarrowEntityRecorderPinEvent pin && pin.isAttach
+                && WorldPlayer.Instance.GetObjectRecorder(pin.recorderID) is RigmanagerRecorder rig && !rig.stopped;
+        }
+
+        public void TakeBack() {
+            leftBehind = false;
+            reusedAt = float.PositiveInfinity;
+
+            if (heldBack) {
+                heldBack = false;
+                if (targetObject) {
+                    targetObject.SetActive(true);
+                }
+            }
+
+            if (!released) {
+                return;
+            }
+            released = false;
+
+            if (playbackEntity) {
+                foreach (var marrowBody in playbackEntity.Bodies) {
+                    if (marrowBody && marrowBody._rigidbody) {
+                        marrowBody._rigidbody.isKinematic = true;
+                    }
+                }
+            }
+        }
+
         public bool useWorldEntity = false;
 
         int previousInstanceIdOfEntity = -1;
@@ -191,6 +286,7 @@ namespace Timeline.WorldRecording.Recorders
             playbackEntity.PreventDisableOnCull();
 
             playbackObject = go;
+            gunPart = RecordingUtils.ShouldHaveInitTime(marrowEntity);
 
             // Would only be inactive if we are reusing the object and it was previously disabled.
             playbackObject.SetActive(true);
@@ -634,12 +730,28 @@ namespace Timeline.WorldRecording.Recorders
         }
 
         private void ApplyTransformCapturers(float sceneTime) {
+            if (released) {
+                return;
+            }
+
             foreach (var capturer in capturers)
             {
                 capturer.ApplyToObject(sceneTime);
             }
 
             root.ApplyToObject(sceneTime);
+        }
+
+        // Stops recording it and leaves it where it is, for a take that never started.
+        public void Abandon() {
+            barcode = "NO.BARCODE";
+
+            if (recordedEntity) {
+                recorderCache.Remove(recordedEntity.GetInstanceID());
+            }
+
+            OnRecordingCompleted();
+            recordedEntity = null;
         }
 
         public override void OnRecordingCompleted()

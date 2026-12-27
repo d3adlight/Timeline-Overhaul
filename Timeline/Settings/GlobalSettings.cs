@@ -1,4 +1,4 @@
-﻿using Il2CppSLZ.Bonelab.SaveData;
+using Il2CppSLZ.Bonelab.SaveData;
 using MelonLoader;
 using System;
 using System.Collections.Generic;
@@ -8,8 +8,14 @@ using System.Threading.Tasks;
 
 namespace Timeline.Settings
 {
+    // Which button starts and stops a take, and how it has to be pressed.
+    public enum RecordButton { Off, LeftStick, RightStick, BothSticks, X, Y, A, B }
+    public enum RecordPress { Hold, DoubleTap, Press }
+
     public class GlobalSettings
     {
+        public static RecordButton recordButton = RecordButton.LeftStick;
+        public static RecordPress recordPress = RecordPress.Hold;
 
         public static bool transferActorProp = true;
         public static bool recordAvatar = true;
@@ -19,6 +25,8 @@ namespace Timeline.Settings
         public static bool hidePlaybackPouches = false;
         public static bool hidePlaybackBodylog = false;
         public static bool stopRecordingBind = true;
+        // Skips skinning actors no camera can see. On by default on Quest only.
+        public static bool cullOffscreenActors = false;
         public static float eyePeek = 0f;
         public static string referenceTrackName = "None";
         public static string targetMic = null;
@@ -29,6 +37,9 @@ namespace Timeline.Settings
 
         static MelonPreferences_Category category;
 
+        static MelonPreferences_Entry<string> MP_recordButton;
+        static MelonPreferences_Entry<string> MP_recordPress;
+
         static MelonPreferences_Entry<bool> MP_transferActorProp;
         static MelonPreferences_Entry<bool> MP_recordAvatar;
         static MelonPreferences_Entry<bool> MP_useWorldObject;
@@ -37,6 +48,7 @@ namespace Timeline.Settings
         static MelonPreferences_Entry<bool> MP_hidePlaybackPouches;
         static MelonPreferences_Entry<bool> MP_hidePlaybackBodylog;
         static MelonPreferences_Entry<bool> MP_stopRecordingBind;
+        static MelonPreferences_Entry<bool> MP_cullOffscreenActors;
         static MelonPreferences_Entry<float> MP_eyePeek;
         static MelonPreferences_Entry<string> MP_referenceTrackName;
         static MelonPreferences_Entry<string> MP_targetMic;
@@ -54,6 +66,11 @@ namespace Timeline.Settings
             MP_hidePlaybackPouches = category.CreateEntry<bool>("hidePlaybackPouches", false);
             MP_hidePlaybackBodylog = category.CreateEntry<bool>("hidePlaybackBodylog", false);
             MP_stopRecordingBind = category.CreateEntry<bool>("stopRecordingBind", true);
+
+            MP_recordButton = category.CreateEntry<string>("recordButton", nameof(RecordButton.LeftStick));
+            MP_recordPress = category.CreateEntry<string>("recordPress", nameof(RecordPress.Hold));
+
+            MP_cullOffscreenActors = category.CreateEntry<bool>("cullOffscreenActors", BoneLib.HelperMethods.IsAndroid());
 
             MP_eyePeek = category.CreateEntry<float>("eyePeek", 0f);
 
@@ -78,6 +95,15 @@ namespace Timeline.Settings
             hidePlaybackBodylog = MP_hidePlaybackBodylog.Value;
             stopRecordingBind = MP_stopRecordingBind.Value;
 
+            if (!Enum.TryParse(MP_recordButton.Value, true, out recordButton) || !Enum.IsDefined(recordButton)) {
+                recordButton = RecordButton.LeftStick;
+            }
+
+            if (!Enum.TryParse(MP_recordPress.Value, true, out recordPress) || !Enum.IsDefined(recordPress)) {
+                recordPress = RecordPress.Hold;
+            }
+
+            cullOffscreenActors = MP_cullOffscreenActors.Value;
             eyePeek = MP_eyePeek.Value;
 
             referenceTrackName = MP_referenceTrackName.Value;
@@ -105,6 +131,10 @@ namespace Timeline.Settings
             MP_hidePlaybackBodylog.Value = hidePlaybackBodylog;
             MP_stopRecordingBind.Value = stopRecordingBind;
 
+            MP_recordButton.Value = recordButton.ToString();
+            MP_recordPress.Value = recordPress.ToString();
+
+            MP_cullOffscreenActors.Value = cullOffscreenActors;
             MP_eyePeek.Value = eyePeek;
 
             MP_referenceTrackName.Value = referenceTrackName;

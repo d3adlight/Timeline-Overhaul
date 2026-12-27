@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -42,6 +42,12 @@ namespace Timeline.WorldRecording.Events.BuiltIn
         public override void RunEvent(ObjectRecorder recorder)
         {
             if (recorder.targetObject) {
+                // The game reuses casings and magazines. This would be a new one, from an actor that is dead.
+                if (active && recorder.ownerStopped && recorder is Timeline.WorldRecording.Recorders.MarrowEntityRecorder entity && !recorder.targetObject.activeSelf) {
+                    entity.leftBehind = true;
+                    entity.heldBack = true;
+                    return;
+                }
                 recorder.targetObject.SetActive(active);
             }
         }

@@ -1,4 +1,4 @@
-﻿using BoneLib;
+using BoneLib;
 using Il2CppSLZ.Marrow;
 using Il2CppSLZ.Marrow.Warehouse;
 using MelonLoader;
@@ -20,6 +20,9 @@ namespace Timeline.WorldRecording.Recorders
     // It would just take some finangling to the ComponentManager handling, but it could work.
     public class GunRecorder : MarrowEntityRecorder
     {
+        // For other mods: a recorded gun fired during playback.
+        public static System.Action<GunRecorder> OnPlaybackGunFired;
+
         public Gun playbackGun;
         public Gun recordingGun;
         public int previousGunInstanceId = -1;
@@ -146,6 +149,7 @@ namespace Timeline.WorldRecording.Recorders
             // Some guns do not use gunsfx to play their gunshots. Weird. Whatever.
             // Think about it later.
             playbackGun.gunSFX.GunShot();
+            OnPlaybackGunFired?.Invoke(this);
         }
 
         public void TriggerGunSFX(GunEventTypes sfxEvent) {

@@ -1,4 +1,4 @@
-﻿using Il2CppSLZ.Bonelab;
+using Il2CppSLZ.Bonelab;
 using Il2CppSLZ.Interaction;
 using Il2CppSLZ.Marrow;
 using MelonLoader;
@@ -36,6 +36,10 @@ namespace Timeline.WorldRecording.Extras.Visual
         private bool ballPrevActiveState = false;
 
         private bool initialized = false;
+
+        private bool holstersVisible = true;
+        private bool bodyLogVisible = true;
+        private bool bodyLogLineVisible = false;
 
         private List<GameObject> spawnedObjects = new List<GameObject>();
 
@@ -88,14 +92,16 @@ namespace Timeline.WorldRecording.Extras.Visual
 
             foreach (var spawned in spawnedObjects) {
                 ClearUnnecessaryComponents(spawned);
+                DisablePhysics(spawned);
                 spawned.transform.parent = null;
             }
 
             GameObject.Destroy(emptySpawner);
 
-            SetVisibilityToSettingVisibility();
-
+            // Has to be set first, the visibility methods do nothing before that.
             initialized = true;
+
+            SetVisibilityToSettingVisibility();
         }
 
         public void SetVisibilityToSettingVisibility() {
@@ -130,6 +136,18 @@ namespace Timeline.WorldRecording.Extras.Visual
             AttemptClearAllChildren(transform, "InventoryAmmoReceiver/Holder/ArtTarget04");
         }
 
+        // These copies are only for show and get moved every frame, which makes the physics engine do work for nothing.
+        private void DisablePhysics(GameObject gameObject) {
+            foreach (var collider in gameObject.GetComponentsInChildren<Collider>(true)) {
+                collider.enabled = false;
+            }
+
+            foreach (var body in gameObject.GetComponentsInChildren<Rigidbody>(true)) {
+                body.isKinematic = true;
+                body.detectCollisions = false;
+            }
+        }
+
         public void UpdateActiveHolstersAndPouch(bool active) {
             if (!initialized)
             {
@@ -138,6 +156,8 @@ namespace Timeline.WorldRecording.Extras.Visual
             GameObject leftHolsterGO = leftHolster.targetTransform.gameObject;
             GameObject rightHolsterGO = rightHolster.targetTransform.gameObject;
             GameObject ammoPouchGO = ammoPouch.targetTransform.gameObject;
+
+            holstersVisible = active;
 
             leftHolsterGO.SetActive(active);
             rightHolsterGO.SetActive(active);
@@ -151,6 +171,8 @@ namespace Timeline.WorldRecording.Extras.Visual
             }
 
             GameObject bodyLogGO = bodyLogBase.targetTransform.gameObject;
+
+            bodyLogVisible = active;
 
             bodyLogGO.SetActive(active);
         }
@@ -180,6 +202,7 @@ namespace Timeline.WorldRecording.Extras.Visual
         public void ToggleBodyLogBall(bool enabled) {
             spawnedBodyLogSphere.SetActive(enabled);
             bodyLogLine.SetActive(enabled);
+            bodyLogLineVisible = enabled;
         }
 
         public void ClearAllObjectTargetReferences() {
@@ -191,15 +214,22 @@ namespace Timeline.WorldRecording.Extras.Visual
         }
 
         public void Playback(float sceneTime) {
-            rightHolster.ApplyToObject(sceneTime);
-            leftHolster.ApplyToObject(sceneTime);
-            ammoPouch.ApplyToObject(sceneTime);
+            if (holstersVisible) {
+                rightHolster.ApplyToObject(sceneTime);
+                leftHolster.ApplyToObject(sceneTime);
+                ammoPouch.ApplyToObject(sceneTime);
+            }
+
+            if (!bodyLogVisible) {
+                return;
+            }
+
             bodyLogBase.ApplyToObject(sceneTime);
             bodyLogBall.ApplyToObject(sceneTime);
 
             // This fixes the line renderer bounds being off (Causing the line to not render if the bounds were not registered as being looked at). I don't know why this is happening, but something changes the bounds
             // Of the bodylog line on the local rig. So we gotta do it too.
-            if (lineRenderer) {
+            if (bodyLogLineVisible && lineRenderer) {
                 Bounds bounds = new Bounds(bodyLogLine.transform.position, new Vector3(40, 40, 40));
                 lineRenderer.bounds = bounds;
             }

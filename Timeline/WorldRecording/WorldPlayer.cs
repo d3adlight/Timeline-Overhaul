@@ -1,4 +1,5 @@
-﻿using Il2CppSLZ.Marrow.Audio;
+using Timeline.WorldRecording.Events;
+using Il2CppSLZ.Marrow.Audio;
 using MelonLoader;
 using System;
 using System.Collections.Generic;
@@ -52,12 +53,30 @@ namespace Timeline.WorldRecording
 
 
         private List<ObjectRecorder> lastRecorderSessions = new List<ObjectRecorder>();
+        private List<ObjectRecorder> sessionBeforeThis = new List<ObjectRecorder>();
+        private int queuedToRecord = 0;
 
         public static RigmanagerRecorder currentRigmanagerRecorder = null;
 
         private Dictionary<ushort, ObjectRecorder> objectRecorderIDMap = new Dictionary<ushort, ObjectRecorder>();
 
         float lastTimeScale = 0f;
+
+        // During the countdown of a take: the scene stands still at this moment while the actors get loaded one after the other.
+        // All of them in one frame froze the game for about a second with eight actors.
+        public const float preparedMoment = 0.1f;
+        private const double propMillisecondsPerFrame = 4;
+        private bool preparing = false;
+        private bool waitingForNextFrame = false;
+        private float nextActorAt = 0f;
+        private float actorGap = 0f;
+        private readonly Stopwatch prepareTimer = new Stopwatch();
+
+        // How long moving everything takes, logged every ten seconds of playback.
+        private readonly Stopwatch playbackTimer = new Stopwatch();
+        private readonly Stopwatch recordTimer = new Stopwatch();
+        private int playbackFrames = 0;
+        private float playbackReportIn = 10f;
 
         public override byte SerializeableID => (byte) TimelineSerializedTypes.WORLD_PLAYER;
 
@@ -72,7 +91,6 @@ namespace Timeline.WorldRecording
             }
             
             playing = true;
-
             if (runPlayCallback) {
                 foreach (var objRecorder in playbackRecorders)
                 {
@@ -103,6 +121,64 @@ namespace Timeline.WorldRecording
             }
         }
 
+        public void BeginPreparing(float seconds) {
+            int actors = 0;
+            foreach (var recorder in playbackRecorders) {
+                if (recorder is RigmanagerRecorder) {
+                    actors++;
+                }
+            }
+
+            preparing = true;
+            waitingForNextFrame = false;
+            nextActorAt = 0f;
+            actorGap = Math.Min(0.15f, seconds / Math.Max(1, actors));
+        }
+
+        // Loads what is still missing. Does nothing when the countdown was long enough.
+        public void FinishPreparing() {
+            if (!preparing) {
+                return;
+            }
+
+            preparing = false;
+
+            if (waitingForNextFrame) {
+                waitingForNextFrame = false;
+                UpdateScene(preparedMoment);
+            }
+
+            Pause();
+        }
+
+        private void Prepare() {
+            playHead = preparedMoment;
+            waitingForNextFrame = false;
+            prepareTimer.Reset();
+
+            UpdateScene(preparedMoment);
+
+            if (!waitingForNextFrame) {
+                FinishPreparing();
+            }
+        }
+
+        // Everything has to be loaded in the order it is listed, props look for the actors before them.
+        private bool HasToWait(ObjectRecorder recorder) {
+            if (waitingForNextFrame) {
+                return true;
+            }
+
+            if (recorder is RigmanagerRecorder) {
+                waitingForNextFrame = Time.realtimeSinceStartup < nextActorAt;
+            }
+            else {
+                waitingForNextFrame = prepareTimer.Elapsed.TotalMilliseconds > propMillisecondsPerFrame;
+            }
+
+            return waitingForNextFrame;
+        }
+
         public void StartRecording(bool playback = true, AudioClip referenceTrack = null) {
             if (playback) {
                 Play(0, true, referenceTrack);
@@ -131,6 +207,7 @@ namespace Timeline.WorldRecording
         {
             playing = false;
             paused = false;
+            preparing = false;
 
             FinishRecording();
 
@@ -154,6 +231,36 @@ namespace Timeline.WorldRecording
             }
         }
 
+        // Stops a take that is still counting down. What the player picked up for it stays in their hands.
+        public void CancelRecording() {
+            HandleUpdateActionQueue();
+
+            bool forgotAny = false;
+
+            foreach (var recorder in currentlyRecording.ToList()) {
+                // Props taken over from an older take are not new, those go back to it in Stop.
+                if (!lastRecorderSessions.Contains(recorder)) {
+                    continue;
+                }
+
+                if (recorder is MarrowEntityRecorder entity) {
+                    entity.Abandon();
+                }
+
+                recorder.recording = false;
+                currentlyRecording.Remove(recorder);
+                objectRecorderIDMap.Remove(recorder.recorderID);
+                forgotAny = true;
+            }
+
+            if (forgotAny) {
+                lastRecorderSessions = sessionBeforeThis;
+                sessionBeforeThis = new List<ObjectRecorder>();
+            }
+
+            Stop();
+        }
+
         public void AddRecorderToRecord(ObjectRecorder recorder) {
 
             // Doesn't have an ID
@@ -162,11 +269,15 @@ namespace Timeline.WorldRecording
                 objectRecorderIDMap.Add(recorder.recorderID, recorder);
             }
 
-            if (currentlyRecording.Count == 0) {
+            // The first one of a new take. The ones before it can still be waiting in the queue.
+            if (currentlyRecording.Count == 0 && queuedToRecord == 0) {
+                sessionBeforeThis = lastRecorderSessions.ToList();
                 lastRecorderSessions.Clear();
             }
 
+            queuedToRecord++;
             QueueEndOfLoopAction(() => {
+                queuedToRecord--;
                 currentlyRecording.Add(recorder);
             });
             
@@ -256,13 +367,26 @@ namespace Timeline.WorldRecording
         {
             HandleUpdateActionQueue();
 
+            if (preparing) {
+                Prepare();
+                return;
+            }
+
             if (playing)
             {
                 float deltaTime = TimelineMainClass.lastDeltaTime;
 
                 playHead += deltaTime;
 
+                playbackTimer.Start();
                 UpdateScene(playHead);
+                playbackTimer.Stop();
+                playbackFrames++;
+
+                playbackReportIn -= deltaTime;
+                if (playbackReportIn <= 0f) {
+                    LogPlaybackTime();
+                }
 
                 if (!recording)
                 {
@@ -290,6 +414,23 @@ namespace Timeline.WorldRecording
             }
         }
 
+        private void LogPlaybackTime() {
+            int actors = 0;
+            foreach (var recorder in playbackRecorders) {
+                // Actors whose take already ended cost nothing.
+                if (recorder is RigmanagerRecorder && recorder.initialized && recorder.takeLength >= playHead) {
+                    actors++;
+                }
+            }
+
+            TimelineLogger.Msg($"Playback: {playbackTimer.Elapsed.TotalMilliseconds / playbackFrames:0.00} ms per frame, {actors} actors moving right now{(recordTimer.ElapsedTicks > 0 ? $", recording {recordTimer.Elapsed.TotalMilliseconds / playbackFrames:0.00} ms per frame" : "")}");
+            recordTimer.Reset();
+
+            playbackTimer.Reset();
+            playbackFrames = 0;
+            playbackReportIn = 10f;
+        }
+
         // We do not do this one on the WorldPlayer update loop! Its actually ran from the PlayerArtPatch. This is regarding player
         // Bone positions being corrected, but as a result, the desynced update rate of every other recorder caused floating issues. (IE, a held object would drift slightly away from the hand of the recorded avatar when in motion)
         // Since every recorder is now being updated at the same time the rigmanager's art is just before changing the bones around, there shouldn't be any drift
@@ -300,14 +441,16 @@ namespace Timeline.WorldRecording
             }
 
             // Someones tryna break it.
-            if (paused) {
+            if (paused || preparing) {
                 return;
             }
             recordTime -= TimelineMainClass.lastDeltaTime;
             if (recordTime <= 0)
             {
                 recordTime = rateOfRecord;
+                recordTimer.Start();
                 UpdateCurrentlyRecording(playHead);
+                recordTimer.Stop();
             }
 
             if (playHead > totalSceneLength)
@@ -353,6 +496,8 @@ namespace Timeline.WorldRecording
             }
         }
 
+        private static readonly Func<RecordingEvent, bool> takenByLivingActor = MarrowEntityRecorder.IsTakenByLivingActor;
+
         public void UpdateScene(float sceneTime) {
             foreach (ObjectRecorder recorder in playbackRecorders)
             {
@@ -366,8 +511,26 @@ namespace Timeline.WorldRecording
                 {
                     if (recorder.initTime < sceneTime)
                     {
+                        if (recorder.ownerStopped) {
+                            // Smoke and flashes are over by the time the actor could be back. Things can still appear then.
+                            if (recorder is SimpleSpawnRecorder) {
+                                recorder.initialized = true;
+                            }
+                            continue;
+                        }
+
+                        if (preparing && HasToWait(recorder)) {
+                            continue;
+                        }
+
+                        // Only loading counts, moving what is already there does not.
+                        prepareTimer.Start();
+
                         try {
                             recorder.OnInitializedPlayback();
+                            if (preparing && recorder is RigmanagerRecorder) {
+                                nextActorAt = Time.realtimeSinceStartup + actorGap;
+                            }
                             if (recorder.hidden) {
                                 recorder.OnHide(true);
                             }
@@ -375,6 +538,7 @@ namespace Timeline.WorldRecording
                         catch (Exception ex) {
                             // We don't want to brick the scene
                         }
+                        prepareTimer.Stop();
                         recorder.initialized = true;
                     }
                 }
@@ -395,7 +559,7 @@ namespace Timeline.WorldRecording
 
                         if (isSimpleSpawn) {
                             // 0.3 is a fine margin
-                            if (recorder.initTime - sceneTime < 0.3f)
+                            if (recorder.initTime - sceneTime < 0.3f && !recorder.ownerStopped)
                             {
                                 // It was scrubbed and we just went past it
                                 recorder.OnInitializedPlayback();
@@ -408,7 +572,30 @@ namespace Timeline.WorldRecording
                         continue;
                     }
 
-                    recorder.CheckAndRunEvents(sceneTime);
+                    MarrowEntityRecorder prop = recorder as MarrowEntityRecorder;
+                    if (prop != null && prop.ownerStopped) {
+                        prop.CheckReuse(sceneTime);
+                    }
+
+                    if (recorder is RigmanagerRecorder rig && rig.stopped) {
+                        recorder.SkipEvents(sceneTime);
+                    }
+                    else if (recorder is MarrowEntityRecorder entity && entity.IsStopped()) {
+                        if (!recorder.SkipEvents(sceneTime, takenByLivingActor)) {
+                            continue;
+                        }
+                        entity.TakeBack();
+                        recorder.CheckAndRunEvents(sceneTime);
+                    }
+                    else {
+                        recorder.CheckAndRunEvents(sceneTime);
+                    }
+
+                    // An event just now left it behind, so what follows was recorded relative to a hand that is not there.
+                    if (prop != null && prop.leftBehind) {
+                        continue;
+                    }
+
                     recorder.Playback(sceneTime);
                 }
             }

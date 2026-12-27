@@ -1,4 +1,4 @@
-﻿using BoneLib;
+using BoneLib;
 using Il2CppSLZ.Bonelab;
 using Il2CppSLZ.Marrow;
 using Il2CppSLZ.Marrow.Audio;
@@ -62,6 +62,47 @@ namespace Timeline.WorldRecording.Recorders
         public bool wasPrevInSeat = false;
 
         public bool hasPin = false;
+
+        // The bones were left alone while the actor was hidden, so they need to catch up when it is shown again.
+        private bool skippedWhileHidden = false;
+
+        // For other mods: stops playback from moving the actor, so something else can (a ragdoll, for example).
+        public bool poseSuspended = false;
+
+        // For other mods: the actor does nothing anymore (it died, for example). Its guns stop firing and nothing it made appears.
+        public bool stopped = false;
+
+        public void SetStopped(bool stop) {
+            if (stopped == stop) {
+                return;
+            }
+            stopped = stop;
+
+            if (WorldPlayer.Instance == null) {
+                return;
+            }
+
+            foreach (var id in associatedRecorders) {
+                ObjectRecorder owned = WorldPlayer.Instance.GetObjectRecorder(id);
+                if (owned != null && !(owned is RigmanagerRecorder)) {
+                    owned.ownerStopped = stop;
+                }
+            }
+
+            if (!stop) {
+                foreach (var recorder in WorldPlayer.Instance.playbackRecorders) {
+                    if (recorder is MarrowEntityRecorder entity) {
+                        entity.ForgetStop();
+                    }
+                }
+            }
+        }
+
+        public void SetVoiceMuted(bool muted) {
+            if (voiceSource) {
+                voiceSource.mute = muted;
+            }
+        }
 
         public List<Tuple<MarrowEntityRecorder, HumanBodyBones>> marrowEntityPinAssociators = new List<Tuple<MarrowEntityRecorder, HumanBodyBones>>();
 
@@ -230,6 +271,11 @@ namespace Timeline.WorldRecording.Recorders
                     voiceSource.transform.position = headTrans.position;
                 }
 
+                // No voice to keep in sync, or it already ended. Seeking past the end would fail and be retried every frame.
+                if (!voiceClip || WorldPlayer.playHead >= voiceClip.length) {
+                    return;
+                }
+
                 float currentTimeScale = Time.timeScale;
 
                 float timeScaleDiff = Math.Abs(lastTimescale - currentTimeScale);
@@ -297,7 +343,8 @@ namespace Timeline.WorldRecording.Recorders
                     if (voiceClip)
                     {
                         //voiceSource.clip = voiceClip;
-                        voiceSource.time = playHead;
+                        // A voice can be shorter than the take.
+                        voiceSource.time = Mathf.Clamp(playHead, 0f, Mathf.Max(0f, voiceClip.length - 0.05f));
 
                         voiceSource.Play();
                     }
@@ -327,6 +374,11 @@ namespace Timeline.WorldRecording.Recorders
                     currentPlaybackAvatar.gameObject.SetActive(true);
                     rigmanagerExtrasTracker.SetVisibilityToSettingVisibility();
 
+                    if (skippedWhileHidden) {
+                        skippedWhileHidden = false;
+                        ApplyPose(WorldPlayer.playHead);
+                    }
+
                     if (voiceSource) {
                         voiceSource.volume = 1f;
                     }
@@ -344,7 +396,7 @@ namespace Timeline.WorldRecording.Recorders
 
         public override void OnInitializedRecording(UnityEngine.Object rootObject)
         {
-            if (GlobalSettings.recordMicrophoneClip && Microphone.devices.Count > 0) {
+            if (GlobalSettings.recordMicrophoneClip) {
                 StartMicrophoneRecording();
             }
 
@@ -398,6 +450,24 @@ namespace Timeline.WorldRecording.Recorders
 
         public override void Playback(float sceneTime)
         {
+            if (poseSuspended) {
+                UpdateVoiceSource();
+                return;
+            }
+
+            // Nobody can see a hidden actor. Props held by it still follow its bones though, so it has to keep moving if it has any.
+            if (hidden && marrowEntityPinAssociators.Count == 0) {
+                skippedWhileHidden = true;
+            }
+            else {
+                ApplyPose(sceneTime);
+            }
+
+            UpdateVoiceSource();
+        }
+
+        private void ApplyPose(float sceneTime)
+        {
             foreach (var transformCaptures in avatarTransformCapturers) {
                 transformCaptures.Value.ApplyToObject(sceneTime);
             }
@@ -407,8 +477,6 @@ namespace Timeline.WorldRecording.Recorders
             rigmanagerExtrasTracker.Playback(sceneTime);
 
             AttemptPeekEyes(sceneTime, GlobalSettings.eyePeek);
-
-            UpdateVoiceSource();
         }
 
         private void AttemptPeekEyes(float sceneTime, float futureTime) {
@@ -452,11 +520,39 @@ namespace Timeline.WorldRecording.Recorders
                 // Sometimes playback avatars have poor bounding boxes, sucks to turn this on, but the show must go on.
                 // Without floating bodyparts depending on the camera angle.
                 foreach (var skinnedMesh in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
-                    skinnedMesh.updateWhenOffscreen = true;
+                    if (GlobalSettings.cullOffscreenActors)
+                    {
+                        AllowCulling(skinnedMesh);
+                    }
+                    else {
+                        skinnedMesh.updateWhenOffscreen = true;
+                    }
                 }
             });
 
             avatarCrate.LoadAsset(action);
+        }
+
+        // Lets Unity skip this mesh when no camera sees it. The bounds get a meter of padding on every side, because
+        // avatars often have bounds that are too small and body parts would vanish at the edge of the view.
+        private static void AllowCulling(SkinnedMeshRenderer skinnedMesh) {
+            const float padding = 1f;
+
+            Transform space = skinnedMesh.rootBone;
+            if (!space) {
+                space = skinnedMesh.transform;
+            }
+
+            // The bounds are in the space of the root bone, which can be scaled by 100 or 0.01.
+            Vector3 scale = space.lossyScale;
+            Bounds bounds = skinnedMesh.localBounds;
+            bounds.extents += new Vector3(
+                padding / Mathf.Max(Mathf.Abs(scale.x), 0.0001f),
+                padding / Mathf.Max(Mathf.Abs(scale.y), 0.0001f),
+                padding / Mathf.Max(Mathf.Abs(scale.z), 0.0001f));
+
+            skinnedMesh.updateWhenOffscreen = false;
+            skinnedMesh.localBounds = bounds;
         }
 
         public void RePinAttachedMarrowEntities() {
