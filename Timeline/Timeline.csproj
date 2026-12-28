@@ -510,4 +510,8 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <!-- The file is shared as TimelineOverhaul.dll. The assembly inside keeps the name Timeline, so add-ons still find it. -->
+  <Target Name="NameForRelease" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(TargetDir)TimelineOverhaul.dll" />
+  </Target>
 </Project>
