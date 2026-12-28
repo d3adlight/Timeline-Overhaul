@@ -28,7 +28,7 @@ using static MelonLoader.MelonLogger;
 namespace Timeline
 {
     public static class TimelineModInfo {
-        public const string VERSION = "0.7.0";
+        public const string VERSION = "0.7.1";
     }
     public class TimelineMainClass : MelonMod
     {

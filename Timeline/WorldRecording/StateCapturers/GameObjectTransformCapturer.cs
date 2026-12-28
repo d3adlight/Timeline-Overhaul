@@ -132,6 +132,36 @@ namespace Timeline.WorldRecording.StateCapturers
             return float.PositiveInfinity;
         }
 
+        // Until when playback would leave this where it is now, compared to what it is attached to. 0 when it is about to move.
+        internal virtual float StillUntil(float sceneTime) {
+            int next = cursor.FindNext(frames, sceneTime);
+            IList<TransformFrame> all = frames.Values;
+
+            if (next >= all.Count) {
+                return float.PositiveInfinity;
+            }
+            if (next == 0 || Math.Abs(all[0].time - sceneTime) < 0.3f) {
+                return 0f;
+            }
+
+            TransformFrame from = all[next - 1];
+            for (int i = next; i < all.Count; i++) {
+                TransformFrame frame = all[i];
+                if (FastMath.SqrDistance(from.position, frame.position) < 0.000001f && SameRotation(from.rotation, frame.rotation)) {
+                    continue;
+                }
+                // After a long gap nothing happens before the next frame, see ApplyToObject.
+                float previous = all[i - 1].time;
+                return frame.time - previous > 0.3f ? frame.time : previous;
+            }
+            return float.PositiveInfinity;
+        }
+
+        // Less than about half a degree apart.
+        private static bool SameRotation(Quaternion a, Quaternion b) {
+            return Math.Abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) > 0.99999f;
+        }
+
         public Vector3 GetFirstAvailablePosition() {
 
             foreach (var frame in frames) {
@@ -218,6 +248,23 @@ namespace Timeline.WorldRecording.StateCapturers
 
             if (FastMath.IsAlive(anchor)) {
                 hasAnchor = true;
+            }
+
+            if (foundPrev && Math.Abs(firstEverTime - sceneTime) >= 0.3f) {
+                float gap = nextFrame.time - previousFrame.time;
+
+                // Was stood still but is now in motion
+                if (gap > 0.3f) {
+                    return;
+                }
+
+                // Attached to something, the usual way: go between the two frames first, then into the world once instead of twice.
+                if (hasAnchor && updatePos && updateRot && FastMath.SqrDistance(previousFrame.position, nextFrame.position) < 1f) {
+                    float part = (sceneTime - previousFrame.time) / gap;
+                    GetRelativePositionAndRotationToWorldSpace(FastMath.Lerp(previousFrame.position, nextFrame.position, part), FastMath.Lerp(previousFrame.rotation, nextFrame.rotation, part), anchor, out var worldPos, out var worldRot);
+                    BoneMover.Set(toApply, worldPos, worldRot);
+                    return;
+                }
             }
 
             if (foundNext) {

@@ -74,7 +74,41 @@ namespace Timeline.WorldRecording.Recorders
             }
         }
 
+        public override bool Asleep(float sceneTime) {
+            if (released) {
+                // It lies somewhere else now.
+                Wake();
+                return false;
+            }
+            // Its actor just stopped, and nobody has looked yet what that means for this.
+            if (ownerStopped && float.IsNaN(reusedAt)) {
+                return false;
+            }
+            return base.Asleep(sceneTime);
+        }
+
+        protected override float StillUntil(float sceneTime) {
+            if (released || leftBehind || heldBack || recordedEntity is not null || !FastMath.IsAlive(targetObject) || !FastMath.IsAlive(playbackEntity)) {
+                return 0f;
+            }
+
+            float until = root.StillUntil(sceneTime);
+            foreach (var capturer in capturers) {
+                until = System.Math.Min(until, capturer.StillUntil(sceneTime));
+            }
+
+            // Something attached only comes along by itself when it hangs on there.
+            if (until > sceneTime && hasPin) {
+                Transform parent = playbackEntity.transform.parent;
+                if (!FastMath.IsAlive(root.anchor) || !FastMath.IsAlive(parent) || parent.Pointer != root.anchor.Pointer) {
+                    return 0f;
+                }
+            }
+            return until;
+        }
+
         public void ForgetStop() {
+            Wake();
             leftBehind = false;
             reusedAt = float.NaN;
 
@@ -116,6 +150,7 @@ namespace Timeline.WorldRecording.Recorders
         }
 
         public void TakeBack() {
+            Wake();
             leftBehind = false;
             reusedAt = float.PositiveInfinity;
 
@@ -257,6 +292,7 @@ namespace Timeline.WorldRecording.Recorders
         }
 
         public virtual void OnPlaybackSpawned(GameObject go) {
+            Wake();
 
             SetAllCaptureAnchors(null);
 
@@ -405,6 +441,7 @@ namespace Timeline.WorldRecording.Recorders
         }
 
         public void SetAllCaptureAnchors(Transform transform, bool clearRef = true) {
+            Wake();
             if (transform == null)
             {
                 if (clearRef) {
@@ -603,13 +640,8 @@ namespace Timeline.WorldRecording.Recorders
         public override void Playback(float sceneTime)
         {
             // Playback
+            // The component managers have nothing to do during playback.
             ApplyTransformCapturers(sceneTime);
-
-            foreach (var compManager in componentManagers)
-            {
-                compManager.Value.OnUpdate(true);
-            }
-
         }
 
         public override void Capture(float sceneTime)
@@ -801,6 +833,7 @@ namespace Timeline.WorldRecording.Recorders
 
         public virtual void OnOverrideStart(float sceneTime)
         {
+            Wake();
             foreach (var capturer in capturers)
             {
                 capturer.ClearAllDataAfterTime(sceneTime);

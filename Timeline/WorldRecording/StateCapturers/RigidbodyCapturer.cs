@@ -95,6 +95,10 @@ namespace Timeline.WorldRecording.StateCapturers
             }
         }
 
+        internal override float StillUntil(float sceneTime) {
+            return moveWithVelocity ? 0f : base.StillUntil(sceneTime);
+        }
+
         public void VelocityMove(Rigidbody body, Vector3 targetPos, Quaternion targetRot)
         {
             // Kinematic bodies should not move with velocity

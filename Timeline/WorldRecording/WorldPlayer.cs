@@ -505,6 +505,14 @@ namespace Timeline.WorldRecording
             }
 
             TimelineLogger.Msg($"Playback: {playbackTimer.Elapsed.TotalMilliseconds / playbackFrames:0.00} ms per frame, {actors} actors moving right now{(recordTimer.ElapsedTicks > 0 ? $", recording {recordTimer.Elapsed.TotalMilliseconds / playbackFrames:0.00} ms per frame" : "")}");
+            if (samples > 0) {
+                double each = 1000.0 / System.Diagnostics.Stopwatch.Frequency / samples;
+                TimelineLogger.Msg($"  actors {actorTicks * each:0.00} ms, things {propTicks * each:0.00} ms ({awakeProps / (float) samples:0} moving, {sleepingProps / (float) samples:0} asleep)");
+            }
+            samples = 0;
+            actorTicks = propTicks = 0;
+            awakeProps = sleepingProps = 0;
+
             recordTimer.Reset();
 
             playbackTimer.Reset();
@@ -579,12 +587,36 @@ namespace Timeline.WorldRecording
 
         private static readonly Func<RecordingEvent, bool> takenByLivingActor = MarrowEntityRecorder.IsTakenByLivingActor;
 
+        // Where the time goes, looked at in detail on every 16th frame.
+        private int sampleIn = 0;
+        private int samples = 0;
+        private long actorTicks = 0;
+        private long propTicks = 0;
+        private int awakeProps = 0;
+        private int sleepingProps = 0;
+
         public void UpdateScene(float sceneTime) {
+            bool sample = playing && --sampleIn <= 0;
+            long since = 0;
+            if (sample) {
+                sampleIn = 16;
+                samples++;
+                since = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
+
             foreach (ObjectRecorder recorder in playbackRecorders)
             {
                 // They have no more data, they do not need to update.
                 if (recorder.takeLength < sceneTime)
                 {
+                    continue;
+                }
+
+                if (recorder.initialized && recorder.Asleep(sceneTime))
+                {
+                    if (sample) {
+                        sleepingProps++;
+                    }
                     continue;
                 }
 
@@ -684,6 +716,22 @@ namespace Timeline.WorldRecording
                     }
 
                     recorder.Playback(sceneTime);
+
+                    if (prop != null && !(prop is GunRecorder)) {
+                        prop.TrySleep(sceneTime);
+                    }
+
+                    if (sample) {
+                        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                        if (recorder is RigmanagerRecorder) {
+                            actorTicks += now - since;
+                        }
+                        else {
+                            propTicks += now - since;
+                            awakeProps++;
+                        }
+                        since = now;
+                    }
                 }
             }
         }
