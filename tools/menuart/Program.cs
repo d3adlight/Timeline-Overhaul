@@ -20,6 +20,9 @@ Button("bind", "RECORD BUTTON", deep, "stick", false, true);
 Button("settings", "SETTINGS", deep, "sliders", false, true);
 Button("saving", "SAVE / LOAD", deep, "disk", false, true);
 Button("gore", "GORE", deep, "drop", false, true);
+Button("updates", "UPDATES", deep, "refresh", false, true);
+Button("check", "CHECK NOW", deep, "refresh");
+Button("install", "INSTALL UPDATE", green, "disk");
 Button("voice", "VOICE", deep, "mic", false, true);
 Button("music", "MUSIC", deep, "note", false, true);
 Button("removelast", "REMOVE LAST TAKE", deep, "undo");
@@ -33,6 +36,7 @@ Header("bind", "RECORD BUTTON", green);
 Header("settings", "SETTINGS", green);
 Header("saving", "SAVE / LOAD", green);
 Header("gore", "GORE", green);
+Header("updates", "UPDATES", green);
 Header("voice", "VOICE", green);
 Header("music", "MUSIC", green);
 Background();
@@ -91,6 +95,7 @@ void Icon(Graphics g, string icon, float x, float y, Color c)
         case "drop": using (var d = new GraphicsPath()) { d.AddBezier(0, -26, 4, -14, 18, -4, 18, 8); d.AddArc(-18, -10, 36, 36, 0, 180); d.AddBezier(-18, 8, -18, -4, -4, -14, 0, -26); d.CloseFigure(); g.FillPath(f, d); } break;
         case "mic": g.FillPath(f, Round(new RectangleF(-9, -25, 18, 32), 18)); g.DrawArc(p, -18, -20, 36, 34, 15, 150); g.DrawLine(p, 0, 14, 0, 23); break;
         case "note": g.FillEllipse(f, -20, 8, 17, 14); g.FillEllipse(f, 5, 3, 17, 14); g.DrawLines(p, new[] { new PointF(-6.5f, 14), new PointF(-6.5f, -16), new PointF(18.5f, -21), new PointF(18.5f, 9) }); break;
+        case "refresh": g.DrawArc(p, -18, -18, 36, 36, 20, 280); g.FillPolygon(f, new[] { new PointF(4, -25), new PointF(24, -20), new PointF(9, -4) }); break;
         case "undo": g.DrawArc(p, -17, -14, 34, 34, 200, 250); g.DrawLines(p, new[] { new PointF(-21, -18), new PointF(-17, -4), new PointF(-3, -8) }); break;
         case "cross": g.DrawLine(p, -14, -14, 14, 14); g.DrawLine(p, 14, -14, -14, 14); break;
     }
@@ -139,10 +144,11 @@ void Background()
 void Preview(string folder)
 {
     Directory.CreateDirectory(folder);
-    Page("main", "timeline", new[] { "3 actors, 0:24", "record", "play", "pause", "stop", "takes", "bind", "settings", "saving", "gore" });
-    Page("recording", "timeline", new[] { "Recording  0:07", "stoprecording", "play", "pause", "stop", "takes", "bind", "settings", "saving", "gore" });
+    Page("main", "timeline", new[] { "3 actors, 0:24", "record", "play", "pause", "stop", "takes", "bind", "settings", "saving", "gore", "updates" }, 53);
+    Page("recording", "timeline", new[] { "Recording  0:07", "stoprecording", "play", "pause", "stop", "takes", "bind", "settings", "saving", "gore", "updates" }, 53);
+    Page("updates", "updates", new[] { "Version 0.7.2", "0.7.3 is out", "check", "install", "Install By Itself: Off", "Check At Start: On" });
     Page("takes", "takes", new[] { "3 actors", "removelast", "clear", "voice", "music", "save" });
-    void Page(string name, string header, string[] items)
+    void Page(string name, string header, string[] items, float spacing = 60)
     {
         using var b = new Bitmap(1024, 1024); using var g = On(b); g.Clear(Color.FromArgb(38, 40, 44));
         g.SetClip(new RectangleF(160, 218, 705, 706)); g.DrawImage(made["background"], 0, 59, 1024, 1024);
@@ -150,7 +156,7 @@ void Preview(string folder)
         {
             if (made.TryGetValue("button_" + i, out var pic)) g.DrawImage(pic, 474 - 120 + 37, y, 240, 55.5f);
             else { using var f = new Font("Arial", 16, GraphicsUnit.Pixel); using var br = new SolidBrush(text); var m = g.MeasureString(i, f); g.DrawString(i, f, br, 511 - m.Width / 2, y + 28 - m.Height / 2); }
-            y += 66.94f; // spacing 60 plus the 6.94 the list thinks a button is high
+            y += spacing + 6.94f; // the spacing plus the 6.94 the list thinks a button is high
         }
         g.ResetClip(); g.DrawImage(made["header_" + header], 213, 118, 598, 100);
         using var cut = b.Clone(new Rectangle(150, 100, 724, 830), b.PixelFormat); cut.Save(Path.Combine(folder, "menu_" + name + ".png"));

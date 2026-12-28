@@ -90,10 +90,15 @@ namespace Timeline.Menu
             Page settingsPage = SubPage(mainPage, "Settings", "settings");
             savingPage = SubPage(mainPage, "Save and Load", "saving");
             gorePage = SubPage(mainPage, "Gore", "gore");
+            updatesPage = SubPage(mainPage, "Updates", "updates");
+
+            // A little closer together, or the last button falls off the page.
+            mainPage.ElementSpacing = 53f;
 
             PopulateBindPage(bindPage);
             PopulateSettingsPage(settingsPage);
             PopulateSavingPage();
+            PopulateUpdatesPage();
 
             BoneLib.BoneMenu.Menu.OnPageOpened += OnPageOpened;
         }
@@ -355,8 +360,6 @@ namespace Timeline.Menu
         private static void PopulateSettingsPage(Page page) {
             voicePage = SubPage(page, "Voice", "voice");
             musicPage = SubPage(page, "Music", "music");
-            updatesPage = SubPage(page, "Updates", "saving");
-            PopulateUpdatesPage();
             devicesPage = voicePage.CreatePage("Microphones", MenuArt.Text, 0, false);
             MenuArt.Style(devicesPage, "voice");
 
@@ -377,11 +380,11 @@ namespace Timeline.Menu
             Label(updatesPage, "Version " + TimelineModInfo.VERSION);
             updateStatus = Label(updatesPage, Updates.Updater.Status);
 
-            Button(updatesPage, "Check Now", MenuArt.Accent, "", () => Updates.Updater.CheckNow());
+            Button(updatesPage, "Check Now", MenuArt.Accent, "check", () => Updates.Updater.CheckNow());
 
             // Updates are only made for Quest so far.
             if (BoneLib.HelperMethods.IsAndroid()) {
-                Button(updatesPage, "Install Update", MenuArt.Bright, "", () => Updates.Updater.InstallNow());
+                Button(updatesPage, "Install Update", MenuArt.Bright, "install", () => Updates.Updater.InstallNow());
                 Toggle(updatesPage, "Install By Itself", GlobalSettings.installUpdates, "Installs new versions without asking. They start the next time you open the game.", (b) => GlobalSettings.installUpdates = b);
             }
 

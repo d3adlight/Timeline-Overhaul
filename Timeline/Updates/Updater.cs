@@ -146,7 +146,7 @@ namespace Timeline.Updates
                     BonemenuHandler.Notify("Timeline " + release.version + " is out", "Get it from the Timeline Overhaul website.");
                 }
                 else if (!GlobalSettings.installUpdates) {
-                    BonemenuHandler.Notify("Timeline " + release.version + " is out", "Install it under Timeline > Settings > Updates.");
+                    BonemenuHandler.Notify("Timeline " + release.version + " is out", "Install it under Timeline > Updates.");
                 }
             }
             asked = false;
