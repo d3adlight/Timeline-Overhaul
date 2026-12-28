@@ -96,6 +96,7 @@ namespace Timeline.WorldRecording
             }
             else {
                 playHead = playHeadOverride;
+                GunRecorder.LearnFlashes(playbackRecorders);
             }
             
             playing = true;
@@ -147,6 +148,8 @@ namespace Timeline.WorldRecording
         }
 
         public void BeginPreparing(float seconds) {
+            GunRecorder.LearnFlashes(playbackRecorders);
+
             int actors = 0;
             foreach (var recorder in playbackRecorders) {
                 if (recorder is RigmanagerRecorder) {

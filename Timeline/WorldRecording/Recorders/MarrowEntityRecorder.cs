@@ -36,6 +36,8 @@ namespace Timeline.WorldRecording.Recorders
         private Poolee poolee;
         private string barcode = "NO.BARCODE";
 
+        public string EntityBarcode => barcode;
+
         private Poolee playbackPooleee;
 
         public GameObject playbackObject;
@@ -207,6 +209,11 @@ namespace Timeline.WorldRecording.Recorders
 
         public override void OnInitializedPlayback()
         {
+            // The guns make their own flashes.
+            if (GunRecorder.IsFlash(barcode)) {
+                return;
+            }
+
             if (barcode != "NO.BARCODE")
             {
                 TimelineLogger.Debug("Spawning playback object for: " + barcode + "at init time: "+initTime);

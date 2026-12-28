@@ -210,6 +210,15 @@ namespace Timeline.WorldRecording.Recorders
             recordingEvents.Add(sceneTime, recordingEvent);
         }
 
+        public bool HasEvent(Func<RecordingEvent, bool> check) {
+            foreach (var recorded in recordingEvents) {
+                if (check(recorded.Value)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public void CheckAndRunEvents(float sceneTime) {
 
             RecordingEvent lastEvent = null;
