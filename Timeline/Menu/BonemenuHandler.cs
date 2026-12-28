@@ -23,6 +23,7 @@ namespace Timeline.Menu
         static Page voicePage;
         static Page devicesPage;
         static Page savingPage;
+        public static Page gorePage;
 
         static FunctionElement status;
         static FunctionElement record;
@@ -85,6 +86,7 @@ namespace Timeline.Menu
             Page bindPage = SubPage(mainPage, "Record Button", "bind");
             Page settingsPage = SubPage(mainPage, "Settings", "settings");
             savingPage = SubPage(mainPage, "Save and Load", "saving");
+            gorePage = SubPage(mainPage, "Gore", "gore");
 
             PopulateBindPage(bindPage);
             PopulateSettingsPage(settingsPage);

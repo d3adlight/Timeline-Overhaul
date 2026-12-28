@@ -19,6 +19,7 @@ Button("takes", "TAKES", deep, "person", false, true);
 Button("bind", "RECORD BUTTON", deep, "stick", false, true);
 Button("settings", "SETTINGS", deep, "sliders", false, true);
 Button("saving", "SAVE / LOAD", deep, "disk", false, true);
+Button("gore", "GORE", deep, "drop", false, true);
 Button("voice", "VOICE", deep, "mic", false, true);
 Button("music", "MUSIC", deep, "note", false, true);
 Button("removelast", "REMOVE LAST TAKE", deep, "undo");
@@ -31,6 +32,7 @@ Header("actor", "ACTOR", green);
 Header("bind", "RECORD BUTTON", green);
 Header("settings", "SETTINGS", green);
 Header("saving", "SAVE / LOAD", green);
+Header("gore", "GORE", green);
 Header("voice", "VOICE", green);
 Header("music", "MUSIC", green);
 Background();
@@ -86,6 +88,7 @@ void Icon(Graphics g, string icon, float x, float y, Color c)
         case "disk":
             g.DrawLine(p, 0, -20, 0, 6); g.DrawLines(p, new[] { new PointF(-11, -5), new PointF(0, 7), new PointF(11, -5) });
             g.DrawLines(p, new[] { new PointF(-21, 8), new PointF(-21, 20), new PointF(21, 20), new PointF(21, 8) }); break;
+        case "drop": using (var d = new GraphicsPath()) { d.AddBezier(0, -26, 4, -14, 18, -4, 18, 8); d.AddArc(-18, -10, 36, 36, 0, 180); d.AddBezier(-18, 8, -18, -4, -4, -14, 0, -26); d.CloseFigure(); g.FillPath(f, d); } break;
         case "mic": g.FillPath(f, Round(new RectangleF(-9, -25, 18, 32), 18)); g.DrawArc(p, -18, -20, 36, 34, 15, 150); g.DrawLine(p, 0, 14, 0, 23); break;
         case "note": g.FillEllipse(f, -20, 8, 17, 14); g.FillEllipse(f, 5, 3, 17, 14); g.DrawLines(p, new[] { new PointF(-6.5f, 14), new PointF(-6.5f, -16), new PointF(18.5f, -21), new PointF(18.5f, 9) }); break;
         case "undo": g.DrawArc(p, -17, -14, 34, 34, 200, 250); g.DrawLines(p, new[] { new PointF(-21, -18), new PointF(-17, -4), new PointF(-3, -8) }); break;
@@ -136,8 +139,8 @@ void Background()
 void Preview(string folder)
 {
     Directory.CreateDirectory(folder);
-    Page("main", "timeline", new[] { "3 actors, 0:24", "record", "play", "pause", "stop", "takes", "bind", "settings", "saving" });
-    Page("recording", "timeline", new[] { "Recording  0:07", "stoprecording", "play", "pause", "stop", "takes", "bind", "settings", "saving" });
+    Page("main", "timeline", new[] { "3 actors, 0:24", "record", "play", "pause", "stop", "takes", "bind", "settings", "saving", "gore" });
+    Page("recording", "timeline", new[] { "Recording  0:07", "stoprecording", "play", "pause", "stop", "takes", "bind", "settings", "saving", "gore" });
     Page("takes", "takes", new[] { "3 actors", "removelast", "clear", "voice", "music", "save" });
     void Page(string name, string header, string[] items)
     {

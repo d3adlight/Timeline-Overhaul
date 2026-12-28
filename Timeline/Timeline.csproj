@@ -19,6 +19,7 @@
     <EmbeddedResource Include="Resources\timeline.assets" />
     <EmbeddedResource Include="Resources\timeline.quest.assets" />
     <EmbeddedResource Include="Resources\menu\*.png" />
+    <EmbeddedResource Include="Resources\gore\*.png" LogicalName="TimelineGore.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="0Harmony">
