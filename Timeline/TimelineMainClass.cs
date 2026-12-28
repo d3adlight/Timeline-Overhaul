@@ -28,7 +28,7 @@ using static MelonLoader.MelonLogger;
 namespace Timeline
 {
     public static class TimelineModInfo {
-        public const string VERSION = "0.7.1";
+        public const string VERSION = "0.7.2";
     }
     public class TimelineMainClass : MelonMod
     {
@@ -60,6 +60,7 @@ namespace Timeline
 
             TimelineAssets.LoadAssets(uiBundle);
 
+            Updates.Updater.Start(MelonAssembly.Location);
             BonemenuHandler.Initialize();
             
 
@@ -156,6 +157,7 @@ namespace Timeline
                 RecordBind.Update();
                 RecordingUtils.Update();
                 BonemenuHandler.Update();
+                Updates.Updater.Update();
 
                 if (!HelperMethods.IsAndroid()) {
                     bool ignoreUI = timelineHolder.IgnoreUIInputs();

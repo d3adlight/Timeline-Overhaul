@@ -29,6 +29,9 @@ namespace Timeline.Menu
         static FunctionElement record;
         static FunctionElement bindStatus;
 
+        static Page updatesPage;
+        static FunctionElement updateStatus;
+
         static string takesShown = null;
         static float refreshIn = 0f;
 
@@ -128,6 +131,10 @@ namespace Timeline.Menu
                 return;
             }
             refreshIn = 0.5f;
+
+            if (updateStatus != null && updateStatus.ElementName != Updates.Updater.Status) {
+                updateStatus.ElementName = Updates.Updater.Status;
+            }
 
             if (mainPage != null && BoneLib.BoneMenu.Menu.CurrentPage == mainPage) {
                 RefreshStatus();
@@ -348,6 +355,8 @@ namespace Timeline.Menu
         private static void PopulateSettingsPage(Page page) {
             voicePage = SubPage(page, "Voice", "voice");
             musicPage = SubPage(page, "Music", "music");
+            updatesPage = SubPage(page, "Updates", "saving");
+            PopulateUpdatesPage();
             devicesPage = voicePage.CreatePage("Microphones", MenuArt.Text, 0, false);
             MenuArt.Style(devicesPage, "voice");
 
@@ -362,6 +371,21 @@ namespace Timeline.Menu
                 GlobalSettings.eyePeek = f;
                 GlobalSettings.Save();
             }).SetTooltip("How many seconds the eyes of actors look ahead of their head.");
+        }
+
+        private static void PopulateUpdatesPage() {
+            Label(updatesPage, "Version " + TimelineModInfo.VERSION);
+            updateStatus = Label(updatesPage, Updates.Updater.Status);
+
+            Button(updatesPage, "Check Now", MenuArt.Accent, "", () => Updates.Updater.CheckNow());
+
+            // Updates are only made for Quest so far.
+            if (BoneLib.HelperMethods.IsAndroid()) {
+                Button(updatesPage, "Install Update", MenuArt.Bright, "", () => Updates.Updater.InstallNow());
+                Toggle(updatesPage, "Install By Itself", GlobalSettings.installUpdates, "Installs new versions without asking. They start the next time you open the game.", (b) => GlobalSettings.installUpdates = b);
+            }
+
+            Toggle(updatesPage, "Check At Start", GlobalSettings.checkForUpdates, "Looks on GitHub for a new version each time the game starts.", (b) => GlobalSettings.checkForUpdates = b);
         }
 
         private static void PopulateVoicePage() {
