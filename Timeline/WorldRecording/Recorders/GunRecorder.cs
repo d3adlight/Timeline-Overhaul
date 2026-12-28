@@ -28,6 +28,8 @@ namespace Timeline.WorldRecording.Recorders
         public int previousGunInstanceId = -1;
 
         private FloatCapturer pullbackPercCapture = new FloatCapturer();
+        private float lastSlide = float.NaN;
+        private int slideUpdates = 0;
 
         // Key: Gun InstanceID!
         private static Dictionary<int, GunRecorder> recorderCache = new Dictionary<int, GunRecorder>();
@@ -70,8 +72,17 @@ namespace Timeline.WorldRecording.Recorders
         public override void Playback(float sceneTime)
         {
             base.Playback(sceneTime);
-            UpdateSlidePercentage(pullbackPercCapture.GetValue(sceneTime));
 
+            // The slide only has to be told when it moves, and a little after that.
+            float slide = pullbackPercCapture.GetValue(sceneTime);
+            if (slide != lastSlide) {
+                lastSlide = slide;
+                slideUpdates = 10;
+            }
+            if (slideUpdates > 0) {
+                slideUpdates--;
+                UpdateSlidePercentage(slide);
+            }
         }
 
         public void CaptureSlidePullPerc(float sceneTime, float perc) {
@@ -81,6 +92,7 @@ namespace Timeline.WorldRecording.Recorders
         public override void OnPlaybackSpawned(GameObject go) {
             base.OnPlaybackSpawned(go);
             playbackGun = go.GetComponentInChildren<Gun>();
+            lastSlide = float.NaN;
         }
 
         public override void OnRecordingEntitySet(GameObject go) {
@@ -179,6 +191,7 @@ namespace Timeline.WorldRecording.Recorders
             if (!playbackGun.slideVirtualController) {
                 return;
             }
+            slideUpdates = 10;
             playbackGun.slideVirtualController.OnSlidePulled.Invoke();
         }
 
@@ -188,6 +201,7 @@ namespace Timeline.WorldRecording.Recorders
             {
                 return;
             }
+            slideUpdates = 10;
             playbackGun.slideVirtualController.OnSlideGrabbed.Invoke();
         }
 
@@ -197,6 +211,7 @@ namespace Timeline.WorldRecording.Recorders
             {
                 return;
             }
+            slideUpdates = 10;
             playbackGun.slideVirtualController.OnSlideReleased.Invoke();
         }
 
@@ -206,6 +221,7 @@ namespace Timeline.WorldRecording.Recorders
             {
                 return;
             }
+            slideUpdates = 10;
             playbackGun.slideVirtualController.OnSlideReturned.Invoke();
         }
 

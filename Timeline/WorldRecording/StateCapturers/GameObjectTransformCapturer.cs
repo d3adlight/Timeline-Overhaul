@@ -318,7 +318,7 @@ namespace Timeline.WorldRecording.StateCapturers
                             targetPos = Vector3.Lerp(toApply.position, targetPos, 0.8f);
                         }*/
 
-                        toApply.SetPositionAndRotation(targetPos, targetRot);
+                        BoneMover.Set(toApply, targetPos, targetRot);
                     }
                     else if (updateRot) {
                         Quaternion targetRot = FastMath.Lerp(prevFrameRot, nextFrameRot, closeness);
@@ -337,7 +337,7 @@ namespace Timeline.WorldRecording.StateCapturers
         public static void GetRelativePositionAndRotationToWorldSpace(Vector3 relativePosition, Quaternion relativeRotation, Transform relativeTo, out Vector3 worldPosition, out Quaternion worldRotation)
         {
             worldPosition = relativeTo.TransformPoint(relativePosition);
-            worldRotation = relativeTo.rotation * relativeRotation;
+            worldRotation = FastMath.Multiply(relativeTo.rotation, relativeRotation);
         }
 
         public override int GetSize()
@@ -364,6 +364,9 @@ namespace Timeline.WorldRecording.StateCapturers
         public override void ReadFromStream(BinaryStream stream)
         {
             int frameCount = stream.ReadInt32();
+
+            // Time, position and rotation are 32 bytes. A broken file must not ask for more memory than it can fill.
+            frames.Capacity = Math.Max(frames.Capacity, Math.Min(frameCount, stream.Remaining / 32));
 
             for (int i = 0; i < frameCount; i++)
             {

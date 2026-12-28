@@ -28,7 +28,7 @@ using static MelonLoader.MelonLogger;
 namespace Timeline
 {
     public static class TimelineModInfo {
-        public const string VERSION = "0.6.1";
+        public const string VERSION = "0.6.2";
     }
     public class TimelineMainClass : MelonMod
     {
@@ -82,6 +82,7 @@ namespace Timeline
 
         private void InitializeTimeline() {
             RuntimeCapturedAssets.CaptureAssets();
+            BoneMover.Prepare();
 
             // TODO: Move this somewhere else
             AudioSourceComponentManager.cachedAudioSources.Clear();
@@ -111,6 +112,7 @@ namespace Timeline
             lastDeltaTime = Time.deltaTime;
 
             TimelineAudioManager.UpdateMicrophone();
+            SaveManager.Update();
 
             if (waitingForInit) {
                 initTime -= lastDeltaTime;

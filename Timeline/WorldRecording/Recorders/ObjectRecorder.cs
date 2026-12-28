@@ -156,6 +156,13 @@ namespace Timeline.WorldRecording.Recorders
             }
         }
 
+        // The same as ReadFromStream, with breaks in between.
+        public virtual System.Collections.IEnumerator ReadInSteps(BinaryStream stream)
+        {
+            ReadFromStream(stream);
+            yield break;
+        }
+
         public bool TryGetMetadata(string key, out string data) {
             data = "NONE";
 

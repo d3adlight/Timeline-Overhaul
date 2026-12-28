@@ -142,7 +142,7 @@ namespace Timeline.WorldRecording.Recorders
 
         int previousInstanceIdOfEntity = -1;
 
-        public Vector3 scale = Vector3.one;
+        public Vector3 scale = FastMath.One;
         public Transform lastParent;
 
         // Key: MarrowEntity InstanceID!

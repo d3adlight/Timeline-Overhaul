@@ -52,12 +52,17 @@ namespace Timeline.Menu
                     return;
                 }
 
-                if (!WorldPlayer.paused)
-                {
-                    TimelineMainClass.timelineHolder.worldPlayer.Stop(false);
-                }
+                WorldPlayer player = TimelineMainClass.timelineHolder.worldPlayer;
+                AudioClip track = TimelineAudioManager.AttemptLoad(GlobalSettings.referenceTrackName);
 
-                TimelineMainClass.timelineHolder.worldPlayer.Play(0, true, TimelineAudioManager.AttemptLoad(GlobalSettings.referenceTrackName));
+                if (WorldPlayer.paused)
+                {
+                    player.Play(0, true, track);
+                }
+                else {
+                    player.Stop(false);
+                    player.PlayWhenReady(track);
+                }
                 RefreshStatus();
             });
 
@@ -136,6 +141,10 @@ namespace Timeline.Menu
                 text = "Load a level first";
                 color = MenuArt.Quiet;
             }
+            else if (SaveManager.Loading) {
+                text = "Loading...";
+                color = MenuArt.Bright;
+            }
             else if (RecordingUtils.Counting) {
                 text = "Get ready...";
                 color = MenuArt.Bright;
@@ -200,7 +209,7 @@ namespace Timeline.Menu
 
         // The world player only exists a moment after a level has loaded.
         static bool Ready() {
-            return TimelineMainClass.timelineHolder != null && TimelineMainClass.timelineHolder.worldPlayer != null;
+            return !SaveManager.Loading && TimelineMainClass.timelineHolder != null && TimelineMainClass.timelineHolder.worldPlayer != null;
         }
 
         static FunctionElement Label(Page page, string text) {
@@ -461,8 +470,10 @@ namespace Timeline.Menu
             saveName = name;
             TimelineMainClass.timelineHolder.worldPlayer.Stop();
             TimelineMainClass.timelineHolder.worldPlayer.RemoveAllRecorders();
-            SaveManager.LoadFromFile(name);
-            Notify("Loaded", name + ", " + ActorsText());
+            SaveManager.LoadOverTime(name, (loaded) => {
+                Notify(loaded ? "Loaded" : "Could not load", loaded ? name + ", " + ActorsText() : name);
+                RefreshStatus();
+            });
             PopulateSavingPage();
         }
     }
