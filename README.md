@@ -18,6 +18,13 @@ A faster, friendlier version of [Timeline](https://github.com/notnotnotswipez/Ti
 **Playback**
 - Much less work per frame, so scenes can have more actors.
 - Actors outside the view can be skipped (on by default on Quest).
+- Saved scenes load and start without a long freeze.
+- Recorded guns show a muzzle flash for every shot, not only the first ones.
+
+**Gore (off until you turn it on)**
+- Actors can be shot, stabbed and hit, by you and by each other. They bleed, keep their wounds and fall as ragdolls that stagger, hold the wound and try to stay up.
+- A body falls the same way every time the scene is played, so actors recorded later still aim at the right spot. Falls are saved with the scene.
+- Turn it on under Timeline > Gore. There you can also change the amount of blood and the health of the actors, or switch off single parts.
 
 **Menu**
 - A new black and green BoneMenu with Record, Play, Pause and Stop on the first page.
@@ -32,8 +39,8 @@ A faster, friendlier version of [Timeline](https://github.com/notnotnotswipez/Ti
 ## Install
 
 1. You need [MelonLoader](https://melonwiki.xyz) and [BoneLib](https://github.com/yowchap/BoneLib).
-2. Download `Timeline.dll` from the releases page.
-3. Put it in the `Mods` folder of the game. Remove the original `Timeline.dll` first, they cannot run together.
+2. Download `TimelineOverhaul.dll` from the releases page.
+3. Put it in the `Mods` folder of the game. If there is a `Timeline.dll` in there (the original mod, or an older copy of this one), remove it first. They cannot run together. The same goes for `TimelineGore.dll`, which is built in now.
 
 It is made for and tested on Quest 3. The PC version has not been tested.
 
@@ -52,6 +59,8 @@ The pictures of the menu are drawn by `tools/menuart` (Windows only):
 ```
 dotnet run --project tools/menuart -c Release -- Timeline/Resources/menu
 ```
+
+The pictures of the blood come from `tools/goreart`.
 
 ## Credits
 

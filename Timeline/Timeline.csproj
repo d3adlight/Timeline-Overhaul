@@ -3,6 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <!-- Where the game's files are. Pass others with -p:MelonDir=... -p:Il2CppDir=... -p:ModsDir=... -->
     <MelonDir Condition="'$(MelonDir)' == ''">C:\QSBuild\quest\ml</MelonDir>
@@ -18,6 +19,7 @@
     <EmbeddedResource Include="Resources\timeline.assets" />
     <EmbeddedResource Include="Resources\timeline.quest.assets" />
     <EmbeddedResource Include="Resources\menu\*.png" />
+    <EmbeddedResource Include="Resources\gore\*.png" LogicalName="TimelineGore.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="0Harmony">
@@ -509,4 +511,8 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <!-- The file is shared as TimelineOverhaul.dll. The assembly inside keeps the name Timeline, so add-ons still find it. -->
+  <Target Name="NameForRelease" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(TargetDir)TimelineOverhaul.dll" />
+  </Target>
 </Project>

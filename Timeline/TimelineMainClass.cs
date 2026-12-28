@@ -28,7 +28,7 @@ using static MelonLoader.MelonLogger;
 namespace Timeline
 {
     public static class TimelineModInfo {
-        public const string VERSION = "0.6.1";
+        public const string VERSION = "0.7.2";
     }
     public class TimelineMainClass : MelonMod
     {
@@ -60,10 +60,39 @@ namespace Timeline
 
             TimelineAssets.LoadAssets(uiBundle);
 
+            Updates.Updater.Start(MelonAssembly.Location);
             BonemenuHandler.Initialize();
             
 
             SerializableRegistry.RegisterAll();
+
+            try {
+                TimelineGore.Mod.Start(BonemenuHandler.gorePage);
+            }
+            catch (Exception ex) {
+                TimelineLogger.Error("Gore could not start: " + ex);
+            }
+        }
+
+        public override void OnUpdate()
+        {
+            // Gore comes after the actors have moved.
+            try {
+                UpdateTimeline();
+            }
+            finally {
+                TimelineGore.Mod.Update();
+            }
+        }
+
+        public override void OnFixedUpdate()
+        {
+            TimelineGore.Mod.FixedUpdate();
+        }
+
+        public override void OnLateUpdate()
+        {
+            TimelineGore.Mod.LateUpdate();
         }
         
         // We need it early
@@ -82,6 +111,7 @@ namespace Timeline
 
         private void InitializeTimeline() {
             RuntimeCapturedAssets.CaptureAssets();
+            BoneMover.Prepare();
 
             // TODO: Move this somewhere else
             AudioSourceComponentManager.cachedAudioSources.Clear();
@@ -106,11 +136,12 @@ namespace Timeline
             TimelineLogger.Debug("UI Started!");
         }
 
-        public override void OnUpdate()
+        private void UpdateTimeline()
         {
             lastDeltaTime = Time.deltaTime;
 
             TimelineAudioManager.UpdateMicrophone();
+            SaveManager.Update();
 
             if (waitingForInit) {
                 initTime -= lastDeltaTime;
@@ -126,6 +157,7 @@ namespace Timeline
                 RecordBind.Update();
                 RecordingUtils.Update();
                 BonemenuHandler.Update();
+                Updates.Updater.Update();
 
                 if (!HelperMethods.IsAndroid()) {
                     bool ignoreUI = timelineHolder.IgnoreUIInputs();
